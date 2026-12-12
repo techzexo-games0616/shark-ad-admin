@@ -100,8 +100,11 @@ function show(view) {
   document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("hidden", v.id !== "view-" + view));
   $("view-title").textContent = titles[view];
-  if (view === "users") renderUsers();
-  if (view === "withdrawals") renderWd();
+  // Re-fetch when a view opens so a request that arrived while the panel was
+  // open shows up without a page reload.
+  if (view === "users") { renderUsers(); loadUsers(); }
+  if (view === "withdrawals") { renderWd(); loadWd(); }
+  if (view === "overview") { renderOverview(); loadUsers(); loadWd(); }
 }
 
 // ---------- config ----------
