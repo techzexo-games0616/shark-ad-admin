@@ -142,6 +142,18 @@ function fillForms() {
   $("kycUrl").value = CFG.kycUrl || "";
 }
 
+// Escape Firestore data before inserting fields into fixed markup.
+function textHtml(value) {
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(value ?? '').replace(/[&<>"']/g, (c) => entities[c]);
+}
+function safeImageUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+  } catch { return ''; }
+}
+
 function renderOverview() {
   const r = CFG.rates || {};
   const tb = CFG.taskBonus || {};
@@ -155,7 +167,7 @@ function renderOverview() {
     ["Unity game id", CFG.unityGameId || "test mode"],
     ["KYC link", CFG.kycUrl || "not set"],
   ];
-  $("overview-config").innerHTML = rows.map(([k, v]) => `<div><span class="muted">${k}</span><b>${v}</b></div>`).join("");
+  $("overview-config").innerHTML = rows.map(([k, v]) => `<div><span class="muted">${textHtml(k)}</span><b>${textHtml(v)}</b></div>`).join("");
 }
 
 async function saveConfig(patch, msg) {
@@ -215,18 +227,30 @@ function bannerRow(id, b) {
   const row = document.createElement("div");
   row.className = "banner-row";
   row.innerHTML = `
-    <input data-f="imageUrl" placeholder="Image URL (16:9, https://...)" value="${b.imageUrl || ""}" />
-    <input data-f="link" placeholder="Tap link (https://...)" value="${b.link || ""}" />
-    <input data-f="title" placeholder="Title (optional)" value="${b.title || ""}" />
-    <input data-f="subtitle" placeholder="Subtitle (optional)" value="${b.subtitle || ""}" />
-    <input data-f="colorFrom" placeholder="#4F46E5" value="${b.colorFrom || "#4F46E5"}" />
-    <input data-f="colorTo" placeholder="#7C3AED" value="${b.colorTo || "#7C3AED"}" />
+    <input data-f="imageUrl" placeholder="Image URL (16:9, https://...)" value="${textHtml(b.imageUrl || "")}" />
+    <input data-f="link" placeholder="Tap link (https://...)" value="${textHtml(b.link || "")}" />
+    <input data-f="title" placeholder="Title (optional)" value="${textHtml(b.title || "")}" />
+    <input data-f="subtitle" placeholder="Subtitle (optional)" value="${textHtml(b.subtitle || "")}" />
+    <input data-f="colorFrom" placeholder="#4F46E5" value="${textHtml(b.colorFrom || "#4F46E5")}" />
+    <input data-f="colorTo" placeholder="#7C3AED" value="${textHtml(b.colorTo || "#7C3AED")}" />
     <select data-f="active">
       <option value="true"${b.active !== false ? " selected" : ""}>Live</option>
       <option value="false"${b.active === false ? " selected" : ""}>Hidden</option>
     </select>
     <button class="btn no sm" title="Delete">×</button>
-    ${b.imageUrl ? `<div class="thumb"><img src="${b.imageUrl}" alt="" onerror="this.style.display='none'" /></div>` : ""}`;
+    `;
+  const preview = safeImageUrl(b.imageUrl);
+  if (preview) {
+    const holder = document.createElement('div');
+    holder.className = 'thumb';
+    const img = document.createElement('img');
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.addEventListener('error', () => holder.remove(), { once: true });
+    img.src = preview;
+    holder.append(img);
+    row.append(holder);
+  }
   row.querySelectorAll("input,select").forEach((el) => {
     el.addEventListener("change", async () => {
       const f = el.dataset.f;
@@ -280,13 +304,13 @@ function renderUsers() {
     const balance = (u.totalEarned || 0) - (u.withdrawn || 0);
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td>${u.name || "-"}</td>
-      <td class="muted">${u.email || "-"}</td>
-      <td class="muted">${u.mobile || "-"}</td>
+      <td>${textHtml(u.name || "-")}</td>
+      <td class="muted">${textHtml(u.email || "-")}</td>
+      <td class="muted">${textHtml(u.mobile || "-")}</td>
       <td><select data-act="level">${["bronze", "silver", "gold", "diamond"].map((l) => `<option${u.level === l ? " selected" : ""}>${l}</option>`).join("")}</select></td>
-      <td>${money(u.totalEarned)}</td>
-      <td>${money(balance)}</td>
-      <td><span class="pill ${u.kycStatus === "verified" ? "verified" : "none"}">${u.kycStatus || "none"}</span></td>
+      <td>${textHtml(money(u.totalEarned))}</td>
+      <td>${textHtml(money(balance))}</td>
+      <td><span class="pill ${u.kycStatus === "verified" ? "verified" : "none"}">${textHtml(u.kycStatus || "none")}</span></td>
       <td><button class="btn ${u.kycStatus === "verified" ? "no" : "ok"} sm">${u.kycStatus === "verified" ? "Unverify" : "Verify KYC"}</button></td>`;
     tr.querySelector('[data-act="level"]').addEventListener("change", async (e) => {
       await updateDoc(doc(db, "users", u.id), { level: e.target.value });
@@ -334,11 +358,11 @@ function renderWd() {
     const when = w.createdAt?.seconds ? new Date(w.createdAt.seconds * 1000).toLocaleString() : "-";
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td>${w.name || w.uid?.slice(0, 8) || "-"}</td>
-      <td><b>${money(w.amount)}</b></td>
-      <td class="muted">${w.upiId || "-"}</td>
-      <td class="muted">${when}</td>
-      <td><span class="pill ${w.status}">${w.status}</span></td>
+      <td>${textHtml(w.name || w.uid?.slice(0, 8) || "-")}</td>
+      <td><b>${textHtml(money(w.amount))}</b></td>
+      <td class="muted">${textHtml(w.upiId || "-")}</td>
+      <td class="muted">${textHtml(when)}</td>
+      <td><span class="pill ${["approved", "rejected", "pending"].includes(w.status) ? w.status : ""}">${textHtml(w.status)}</span></td>
       <td>${w.status === "pending"
         ? '<button class="btn ok sm" data-a="approve">Approve</button> <button class="btn no sm" data-a="reject">Reject</button>'
         : ""}</td>`;
