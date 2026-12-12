@@ -4,7 +4,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc,
-  collection, onSnapshot, query, orderBy, getDocs, increment, serverTimestamp,
+  collection, onSnapshot, query, orderBy, getDocs, increment, serverTimestamp, runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 // Public client config for the Shark Ad Firebase project. Safe to ship: it only
@@ -343,10 +343,24 @@ function renderWd() {
 
 async function decide(w, status) {
   try {
-    await updateDoc(doc(db, "withdrawals", w.id), { status, reviewedAt: serverTimestamp(), reviewedBy: auth.currentUser.email });
-    if (status === "approved") {
-      await updateDoc(doc(db, "users", w.uid), { withdrawn: increment(w.amount || 0) });
-    }
+    // One transaction: the request and the ledger settle together, and an
+    // approval can never pay out more than the user has actually earned.
+    await runTransaction(db, async (tx) => {
+      const wRef = doc(db, "withdrawals", w.id);
+      const uRef = doc(db, "users", w.uid);
+      const wSnap = await tx.get(wRef);
+      const uSnap = await tx.get(uRef);
+      if (!wSnap.exists()) throw new Error("Request is gone");
+      if (wSnap.data().status !== "pending") throw new Error("Already " + wSnap.data().status);
+      const amount = wSnap.data().amount || 0;
+      if (status === "approved" && uSnap.exists()) {
+        const u = uSnap.data();
+        const available = (u.totalEarned || 0) - (u.withdrawn || 0);
+        if (amount > available + 0.001) throw new Error("Only Rs " + available.toFixed(2) + " available");
+      }
+      tx.update(wRef, { status, reviewedAt: serverTimestamp(), reviewedBy: auth.currentUser.email });
+      if (status === "approved") tx.update(uRef, { withdrawn: increment(amount) });
+    });
     w.status = status;
     await loadUsers();
     await loadWd();
