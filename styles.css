@@ -68,3 +68,6 @@ td{padding:10px;border-bottom:1px solid #F4F7FB;vertical-align:middle}
 .toast.show{opacity:1;transform:none}
 .empty{padding:18px 0;color:#8593A8;font-size:13px}
 @media (max-width:860px){.app{flex-direction:column}.sidebar{width:100%;height:auto;position:relative;flex-direction:row;flex-wrap:wrap;align-items:center}#nav{flex-direction:row;flex-wrap:wrap}.side-foot{margin:0}.grid3,.grid4,.grid2{grid-template-columns:1fr 1fr}.content{padding:16px}}
+
+.banner-row .thumb { width: 100%; margin-top: 6px; }
+.banner-row .thumb img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; border: 1px solid #E9EDF6; display: block; }

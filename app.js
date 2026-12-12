@@ -127,7 +127,7 @@ function fillForms() {
   $("dailyAdCap").value = CFG.dailyAdCap ?? 25;
   $("minWithdrawal").value = CFG.minWithdrawal ?? 500;
   $("reviewHours").value = CFG.reviewHours ?? 24;
-  $("bannerSlots").value = CFG.bannerSlots ?? 4;
+  $("bannerSlots").value = CFG.bannerSlots ?? 3;
   $("checkinDaily").value = CFG.checkinDaily ?? 2;
   $("checkinDay7").value = CFG.checkinDay7 ?? 25;
   const tb = CFG.taskBonus || {};
@@ -215,16 +215,18 @@ function bannerRow(id, b) {
   const row = document.createElement("div");
   row.className = "banner-row";
   row.innerHTML = `
-    <input data-f="title" placeholder="Title" value="${b.title || ""}" />
-    <input data-f="subtitle" placeholder="Subtitle" value="${b.subtitle || ""}" />
-    <input data-f="link" placeholder="Link (optional)" value="${b.link || ""}" />
+    <input data-f="imageUrl" placeholder="Image URL (16:9, https://...)" value="${b.imageUrl || ""}" />
+    <input data-f="link" placeholder="Tap link (https://...)" value="${b.link || ""}" />
+    <input data-f="title" placeholder="Title (optional)" value="${b.title || ""}" />
+    <input data-f="subtitle" placeholder="Subtitle (optional)" value="${b.subtitle || ""}" />
     <input data-f="colorFrom" placeholder="#4F46E5" value="${b.colorFrom || "#4F46E5"}" />
     <input data-f="colorTo" placeholder="#7C3AED" value="${b.colorTo || "#7C3AED"}" />
     <select data-f="active">
       <option value="true"${b.active !== false ? " selected" : ""}>Live</option>
       <option value="false"${b.active === false ? " selected" : ""}>Hidden</option>
     </select>
-    <button class="btn no sm" title="Delete">×</button>`;
+    <button class="btn no sm" title="Delete">×</button>
+    ${b.imageUrl ? `<div class="thumb"><img src="${b.imageUrl}" alt="" onerror="this.style.display='none'" /></div>` : ""}`;
   row.querySelectorAll("input,select").forEach((el) => {
     el.addEventListener("change", async () => {
       const f = el.dataset.f;
@@ -241,12 +243,17 @@ function bannerRow(id, b) {
 }
 
 $("add-banner").addEventListener("click", async () => {
-  const order = document.querySelectorAll(".banner-row").length + 1;
+  const count = document.querySelectorAll(".banner-row").length;
+  if (count >= 3) {
+    toast("3 banners is the limit - delete one first");
+    return;
+  }
+  const order = count + 1;
   await addDoc(collection(db, "banners"), {
-    title: "New banner", subtitle: "Tap to edit", link: "",
+    title: "", subtitle: "", link: "", imageUrl: "",
     colorFrom: "#4F46E5", colorTo: "#7C3AED", order, active: false,
   });
-  toast("Banner added - edit it, then set it Live");
+  toast("Banner added - paste the image URL and the tap link, then set it Live");
 });
 
 // ---------- users ----------
