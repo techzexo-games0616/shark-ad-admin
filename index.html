@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Shark Ad Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Lexend:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<div id="login" class="login-wrap">
+  <form id="login-form" class="login-card">
+    <div class="brand-badge">SA</div>
+    <h1>Shark Ad admin</h1>
+    <p class="muted">Sign in with your admin account.</p>
+    <label>Email</label>
+    <input id="email" type="email" autocomplete="username" required />
+    <label>Password</label>
+    <input id="password" type="password" autocomplete="current-password" required />
+    <button class="btn primary" type="submit" id="login-btn">Sign in</button>
+    <p id="login-msg" class="msg"></p>
+  </form>
+</div>
+
+<div id="app" class="app hidden">
+  <aside class="sidebar">
+    <div class="side-brand"><span class="brand-badge sm">SA</span><div><strong>Shark Ad</strong><div class="tiny">admin panel</div></div></div>
+    <nav id="nav">
+      <button data-view="overview" class="nav-item active">Overview</button>
+      <button data-view="rates" class="nav-item">Rates &amp; limits</button>
+      <button data-view="banners" class="nav-item">Banners</button>
+      <button data-view="howto" class="nav-item">How to earn</button>
+      <button data-view="users" class="nav-item">Users</button>
+      <button data-view="withdrawals" class="nav-item">Withdrawals</button>
+      <button data-view="settings" class="nav-item">Unity &amp; support</button>
+    </nav>
+    <div class="side-foot">
+      <div id="who" class="tiny"></div>
+      <button id="logout" class="link">Sign out</button>
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="topbar">
+      <h2 id="view-title">Overview</h2>
+      <span id="save-state" class="tiny"></span>
+    </header>
+
+    <section id="view-overview" class="view">
+      <div class="grid3">
+        <div class="card stat"><div class="tiny">Users</div><div class="big" id="stat-users">-</div></div>
+        <div class="card stat"><div class="tiny">Pending withdrawals</div><div class="big" id="stat-pending">-</div></div>
+        <div class="card stat"><div class="tiny">Approved payouts</div><div class="big" id="stat-paid">-</div></div>
+      </div>
+      <div class="card">
+        <h3>App config</h3>
+        <div id="overview-config" class="kv"></div>
+      </div>
+    </section>
+
+    <section id="view-rates" class="view hidden">
+      <div class="card">
+        <h3>Earning rates (Rs per ad)</h3>
+        <div class="grid4">
+          <div><label>Bronze</label><input id="rate-bronze" type="number" step="0.01" /></div>
+          <div><label>Silver</label><input id="rate-silver" type="number" step="0.01" /></div>
+          <div><label>Gold</label><input id="rate-gold" type="number" step="0.01" /></div>
+          <div><label>Diamond</label><input id="rate-diamond" type="number" step="0.01" /></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Limits</h3>
+        <div class="grid4">
+          <div><label>Ads per level / day</label><input id="dailyAdCap" type="number" /></div>
+          <div><label>Minimum withdrawal</label><input id="minWithdrawal" type="number" /></div>
+          <div><label>Review time (hours)</label><input id="reviewHours" type="number" /></div>
+          <div><label>Banner slots</label><input id="bannerSlots" type="number" /></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Check-in and task bonuses</h3>
+        <div class="grid4">
+          <div><label>Check-in daily</label><input id="checkinDaily" type="number" step="0.01" /></div>
+          <div><label>Check-in day 7</label><input id="checkinDay7" type="number" step="0.01" /></div>
+          <div><label>Quick task</label><input id="bonus-small" type="number" step="0.01" /></div>
+          <div><label>Medium task</label><input id="bonus-medium" type="number" step="0.01" /></div>
+        </div>
+        <div class="grid4 mt">
+          <div><label>Big task</label><input id="bonus-large" type="number" step="0.01" /></div>
+        </div>
+      </div>
+      <div class="actions"><button class="btn primary" id="save-rates">Save changes</button></div>
+    </section>
+
+    <section id="view-banners" class="view hidden">
+      <div class="card">
+        <h3>Home banners</h3>
+        <p class="muted tiny">Shown in the app home carousel, in order. Inactive banners stay saved but hidden.</p>
+        <div id="banner-list" class="stack"></div>
+        <button class="btn ghost" id="add-banner">+ Add banner</button>
+      </div>
+    </section>
+
+    <section id="view-howto" class="view hidden">
+      <div class="card">
+        <h3>How to earn page</h3>
+        <label>Video link (YouTube or Drive)</label>
+        <input id="howToVideoUrl" type="url" placeholder="https://youtube.com/..." />
+        <label class="mt">Steps (one per line)</label>
+        <textarea id="howToSteps" rows="6"></textarea>
+      </div>
+      <div class="actions"><button class="btn primary" id="save-howto">Save changes</button></div>
+    </section>
+
+    <section id="view-users" class="view hidden">
+      <div class="card">
+        <h3>Users</h3>
+        <input id="user-search" placeholder="Search by name, email or mobile" />
+        <div class="table-wrap"><table id="users-table"><thead><tr><th>Name</th><th>Email</th><th>Mobile</th><th>Level</th><th>Earned</th><th>Balance</th><th>KYC</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <section id="view-withdrawals" class="view hidden">
+      <div class="card">
+        <h3>Withdrawal requests</h3>
+        <div class="tabs"><button class="tab active" data-filter="pending">Pending</button><button class="tab" data-filter="all">All</button></div>
+        <div class="table-wrap"><table id="wd-table"><thead><tr><th>User</th><th>Amount</th><th>UPI id</th><th>Requested</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <section id="view-settings" class="view hidden">
+      <div class="card">
+        <h3>Unity Ads</h3>
+        <p class="muted tiny">The app reads these on every ad request. With both filled the app stops showing the test ad and uses your Unity placement.</p>
+        <div class="grid2">
+          <div><label>Unity game id</label><input id="unityGameId" placeholder="e.g. 6232158" /></div>
+          <div><label>Rewarded ad unit id</label><input id="unityRewardedId" placeholder="Rewarded_Android" /></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Support and KYC</h3>
+        <div class="grid2">
+          <div><label>Support email</label><input id="supportEmail" type="email" /></div>
+          <div><label>KYC link</label><input id="kycUrl" type="url" placeholder="https://forms.gle/..." /></div>
+        </div>
+      </div>
+      <div class="actions"><button class="btn primary" id="save-settings">Save changes</button></div>
+    </section>
+  </main>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
