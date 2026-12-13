@@ -92,6 +92,7 @@ onAuthStateChanged(auth, async (user) => {
 const titles = {
   overview: "Overview", rates: "Rates & limits", banners: "Banners", howto: "How to earn",
   users: "Users", withdrawals: "Withdrawals", settings: "Unity & support",
+  demo: "Demo & channels",
 };
 document.querySelectorAll(".nav-item").forEach((b) => {
   b.addEventListener("click", () => show(b.dataset.view));
@@ -138,6 +139,13 @@ function fillForms() {
   $("howToSteps").value = (CFG.howToSteps || []).join("\n");
   $("unityGameId").value = CFG.unityGameId || "";
   $("unityRewardedId").value = CFG.unityRewardedId || "";
+  $("telegramUrl").value = CFG.telegramUrl || "";
+  $("whatsappUrl").value = CFG.whatsappUrl || "";
+  $("demoWithdrawToasts").value = CFG.demoWithdrawToasts === false ? "false" : "true";
+  $("demoWithdrawMinGap").value = CFG.demoWithdrawMinGap ?? 90;
+  $("demoWithdrawMaxGap").value = CFG.demoWithdrawMaxGap ?? 180;
+  $("demoKycNotices").value = CFG.demoKycNotices === false ? "false" : "true";
+  $("demoLeaderboard").value = CFG.demoLeaderboard === false ? "false" : "true";
   $("supportEmail").value = CFG.supportEmail || "";
   $("kycUrl").value = CFG.kycUrl || "";
 }
@@ -166,6 +174,11 @@ function renderOverview() {
     ["Support email", CFG.supportEmail || "not set"],
     ["Unity game id", CFG.unityGameId || "test mode"],
     ["KYC link", CFG.kycUrl || "not set"],
+    ["Telegram channel", CFG.telegramUrl || "not set"],
+    ["WhatsApp channel", CFG.whatsappUrl || "not set"],
+    ["Demo withdrawal notices", CFG.demoWithdrawToasts === false ? "off" : `on, every ${CFG.demoWithdrawMinGap ?? 90}-${CFG.demoWithdrawMaxGap ?? 180}s`],
+    ["Demo KYC notices", CFG.demoKycNotices === false ? "off" : "on"],
+    ["Leaderboard sample rows", CFG.demoLeaderboard === false ? "off" : "on"],
   ];
   $("overview-config").innerHTML = rows.map(([k, v]) => `<div><span class="muted">${textHtml(k)}</span><b>${textHtml(v)}</b></div>`).join("");
 }
@@ -204,6 +217,20 @@ $("save-howto").addEventListener("click", () => saveConfig({
   howToVideoUrl: $("howToVideoUrl").value.trim(),
   howToSteps: $("howToSteps").value.split("\n").map((s) => s.trim()).filter(Boolean),
 }, "How to earn saved"));
+
+$("save-demo").addEventListener("click", () => {
+  const lo = Math.max(20, num($("demoWithdrawMinGap").value) || 90);
+  const hi = Math.max(lo + 10, num($("demoWithdrawMaxGap").value) || 180);
+  saveConfig({
+    telegramUrl: $("telegramUrl").value.trim(),
+    whatsappUrl: $("whatsappUrl").value.trim(),
+    demoWithdrawToasts: $("demoWithdrawToasts").value === "true",
+    demoWithdrawMinGap: lo,
+    demoWithdrawMaxGap: hi,
+    demoKycNotices: $("demoKycNotices").value === "true",
+    demoLeaderboard: $("demoLeaderboard").value === "true",
+  }, "Demo and channel settings saved");
+});
 
 $("save-settings").addEventListener("click", () => saveConfig({
   unityGameId: $("unityGameId").value.trim(),

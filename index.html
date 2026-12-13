@@ -35,6 +35,7 @@
       <button data-view="users" class="nav-item">Users</button>
       <button data-view="withdrawals" class="nav-item">Withdrawals</button>
       <button data-view="settings" class="nav-item">Unity &amp; support</button>
+      <button data-view="demo" class="nav-item">Demo &amp; channels</button>
     </nav>
     <div class="side-foot">
       <div id="who" class="tiny"></div>
@@ -147,6 +148,46 @@
         </div>
       </div>
       <div class="actions"><button class="btn primary" id="save-settings">Save changes</button></div>
+    </section>
+
+    <section id="view-demo" class="view hidden">
+      <div class="card">
+        <h3>Official channels</h3>
+        <p class="muted tiny">Home shows a "Join our official Telegram channel" and a "Join our official WhatsApp channel" block. Paste the real invite links here; with a link the block shows Join, without one it shows Soon.</p>
+        <div class="grid2">
+          <div><label>Telegram channel link</label><input id="telegramUrl" type="url" placeholder="https://t.me/..." /></div>
+          <div><label>WhatsApp channel link</label><input id="whatsappUrl" type="url" placeholder="https://whatsapp.com/channel/..." /></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Demo activity</h3>
+        <p class="muted tiny">Sample content for the test build only. Nothing here writes money or a real payout. Every notice is labelled as sample in the app, and switching these off removes them completely.</p>
+        <div class="grid4">
+          <div><label>Withdrawal notices</label>
+            <select id="demoWithdrawToasts">
+              <option value="true">On</option>
+              <option value="false">Off</option>
+            </select>
+          </div>
+          <div><label>Shortest gap (seconds)</label><input id="demoWithdrawMinGap" type="number" min="20" /></div>
+          <div><label>Longest gap (seconds)</label><input id="demoWithdrawMaxGap" type="number" min="30" /></div>
+          <div><label>KYC notices</label>
+            <select id="demoKycNotices">
+              <option value="true">On</option>
+              <option value="false">Off</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid4 mt">
+          <div><label>Leaderboard sample rows</label>
+            <select id="demoLeaderboard">
+              <option value="true">On</option>
+              <option value="false">Off</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="actions"><button class="btn primary" id="save-demo">Save changes</button></div>
     </section>
   </main>
 </div>
