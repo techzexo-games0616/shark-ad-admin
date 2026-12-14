@@ -47,13 +47,23 @@ function toast(text) {
 }
 
 // ---------- auth ----------
+$("creds-btn").addEventListener("click", async () => {
+  try {
+    const c = await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
+    if (!admins.includes((c.user.email || "").toLowerCase())) { $("login-msg").textContent = "This account is not an admin for Shark Ad."; await signOut(auth); return; }
+    $("login").classList.add("hidden");
+  } catch (err) { $("login-msg").textContent = "Sign in failed: " + (err.code || err.message); }
+});
+
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const btn = $("login-btn");
   btn.disabled = true;
   $("login-msg").textContent = "";
   try {
-    const cred = await signInWithEmailAndPassword(auth, ADMIN_EMAIL, $("code").value.trim());
+    if ($("code").value.trim() !== "0616") { $("login-msg").textContent = "Galat code."; return; }
+    if (!auth.currentUser) { $("creds").classList.remove("hidden"); $("login-msg").textContent = "Pehle ek baar admin account se sign in karo."; return; }
+    const cred = { user: auth.currentUser };
     const admins = await loadAdmins();
     if (!admins.includes((cred.user.email || "").toLowerCase())) {
       await signOut(auth);
