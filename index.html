@@ -216,6 +216,22 @@
         </div>
       </div>
       <div class="card">
+        <h3>Live mode</h3>
+        <p class="muted tiny">Off in every build we ship, and off here until someone turns it on deliberately. It is the only state in which the app could ever serve a real ad or move real money, so it takes three separate steps: both Unity ids present, the exact phrase typed below, and the confirmation that follows.</p>
+        <p class="muted tiny"><b>Unity prohibits rewarding ad views with cash or real-world value.</b> Its rewarded inventory policy limits rewards to in-app items, and its FAQ lists cash, gift cards and crypto as behaviour that gets an organisation banned and monetization access revoked.</p>
+        <div id="live-state" class="kv"></div>
+        <div class="grid2 mt">
+          <div><label>Unity game id</label><input id="live-game-id" placeholder="e.g. 6232158" /></div>
+          <div><label>Rewarded ad unit id</label><input id="live-ad-id" placeholder="Rewarded_Android" /></div>
+        </div>
+        <label class="mt">Type ENABLE LIVE MODE exactly to confirm</label>
+        <input id="live-phrase" placeholder="ENABLE LIVE MODE" autocomplete="off" />
+        <div class="actions">
+          <button class="btn no" id="live-off">Turn live mode off</button>
+          <button class="btn primary" id="live-on">Activate live mode</button>
+        </div>
+      </div>
+      <div class="card">
         <h3>Support and KYC</h3>
         <div class="grid2">
           <div><label>Support email</label><input id="supportEmail" type="email" /></div>
