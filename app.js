@@ -49,12 +49,14 @@ function toast(text) {
 // ---------- auth ----------
 // The code is a curtain in front of a real Firebase session: the database
 // rules still decide what the panel can read or write. The unlock lives in
-// sessionStorage, so a refresh, a new tab or a new window asks for the code
+// memory only, so a refresh, a new tab or a new window asks for the code
 // again instead of walking straight into a saved session.
-const UNLOCK_KEY = "sa-unlocked";
-function isUnlocked() { try { return sessionStorage.getItem(UNLOCK_KEY) === "1"; } catch (_) { return false; } }
-function unlock() { try { sessionStorage.setItem(UNLOCK_KEY, "1"); } catch (_) {} }
-function lock() { try { sessionStorage.removeItem(UNLOCK_KEY); } catch (_) {} }
+// The unlock lives in memory only, so a refresh, a new tab or a new window
+// asks for the code again. Nothing about it is written to disk or to the session.
+let unlocked = false;
+function isUnlocked() { return unlocked; }
+function unlock() { unlocked = true; }
+function lock() { unlocked = false; }
 
 function openPanel(user) {
   $("login").classList.add("hidden");
