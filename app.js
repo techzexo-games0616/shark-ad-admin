@@ -998,6 +998,7 @@ async function loadGateway() {
     $("gw-key").value = "";
     $("gw-callback").value = g.callbackBaseUrl || "";
     $("gw-payurl").value = CFG.kycPayUrl || "";
+    $("gw-unit").value = g.amountUnit === "paise" ? "paise" : "rupees";
     $("gw-key").placeholder = g.payinKey ? "saved (write-only, type to replace)" : "payin key from WatchPays";
     $("gw-state").textContent = g.updatedAt ? "Last saved " + new Date(g.updatedAt.seconds * 1000).toLocaleString() : "Nothing saved yet.";
   } catch (e) {
@@ -1010,10 +1011,11 @@ $("save-gateway").addEventListener("click", async () => {
   const payinKey = ($("gw-key").value || "").trim();
   const callbackBaseUrl = ($("gw-callback").value || "").trim();
   const payUrl = ($("gw-payurl").value || "").trim();
+  const amountUnit = ($("gw-unit").value || "rupees") === "paise" ? "paise" : "rupees";
   if (!merchantId) { toast("Merchant id is needed"); return; }
   if (callbackBaseUrl && !/^https:\/\//.test(callbackBaseUrl)) { toast("Callback URL must start with https://"); return; }
   try {
-    const patch = { merchantId, callbackBaseUrl, updatedAt: serverTimestamp() };
+    const patch = { merchantId, callbackBaseUrl, amountUnit, updatedAt: serverTimestamp() };
     if (payinKey) patch.payinKey = payinKey;
     await setDoc(doc(db, "config", "gateway"), patch, { merge: true });
     await saveConfig({ kycPayUrl: payUrl }, "Gateway settings saved");
