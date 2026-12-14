@@ -151,6 +151,7 @@ const titles = {
   users: "Users", withdrawals: "Withdrawals", money: "Money settings",
   referrals: "Referrals", faq: "FAQ", announcements: "Announcements",
   support: "Support tickets", settings: "Unity & support", demo: "Demo & channels",
+  kyc: "KYC", codes: "Codes", gateway: "WatchPays",
 };
 document.querySelectorAll(".nav-item").forEach((b) => {
   b.addEventListener("click", () => show(b.dataset.view));
@@ -168,6 +169,9 @@ function show(view) {
   if (view === "faq") renderFaq();
   if (view === "announcements") loadAnnouncements();
   if (view === "support") loadTickets();
+  if (view === "kyc") { fillKycForm(); loadKyc(); }
+  if (view === "codes") loadCodes();
+  if (view === "gateway") loadGateway();
 }
 
 // ---------- config ----------
@@ -221,6 +225,8 @@ function fillForms() {
   $("spinAdsRequired").value = CFG.spinAdsRequired ?? 5;
   $("spinPrizes").value = (CFG.spinPrizes || [20, 50, 100, 200, 500]).join(", ");
   $("pointsPerRupee").value = CFG.pointsPerRupee ?? 1000;
+  $("kycPrice").value = CFG.kycPrice ?? 0;
+  $("kycVideoUrl").value = CFG.kycVideoUrl || "";
 }
 
 // Escape Firestore data before inserting fields into fixed markup.
@@ -411,7 +417,10 @@ function renderUsers() {
       <td>${textHtml(money(u.totalEarned))}</td>
       <td>${textHtml(money(balance))}</td>
       <td><span class="pill ${u.kycStatus === "verified" ? "verified" : "none"}">${textHtml(u.kycStatus || "none")}</span></td>
-      <td><button class="btn ${u.kycStatus === "verified" ? "no" : "ok"} sm">${u.kycStatus === "verified" ? "Unverify" : "Verify KYC"}</button></td>`;
+      <td><button class="btn ${u.kycStatus === "verified" ? "no" : "ok"} sm">${u.kycStatus === "verified" ? "Unverify" : "Verify KYC"}</button>
+        <button class="btn ghost sm" data-a="credit">Give money</button>
+        <button class="btn ghost sm" data-a="freeze">${u.frozen ? "Unfreeze" : "Freeze"}</button>
+        <button class="btn ${u.banned ? "no" : "ghost"} sm" data-a="ban">${u.banned ? "Unban" : "Ban"}</button></td>`;
     tr.querySelector('[data-act="level"]').addEventListener("change", async (e) => {
       await updateDoc(doc(db, "users", u.id), { level: e.target.value });
       u.level = e.target.value;
@@ -423,6 +432,30 @@ function renderUsers() {
       u.kycStatus = next;
       renderUsers();
       toast("KYC " + next);
+    });
+    tr.querySelector('[data-a="credit"]').addEventListener("click", async () => {
+      const raw = window.prompt("Rupees to credit " + (u.name || u.email || u.id) + ":", "50");
+      if (raw === null) return;
+      const amount = Number(raw);
+      if (!Number.isFinite(amount) || amount <= 0) { toast("Type an amount above 0"); return; }
+      await updateDoc(doc(db, "users", u.id), { totalEarned: increment(amount) });
+      await loadUsers();
+      toast("Credited " + money(amount));
+    });
+    tr.querySelector('[data-a="freeze"]').addEventListener("click", async () => {
+      const next = !u.frozen;
+      await updateDoc(doc(db, "users", u.id), { frozen: next });
+      u.frozen = next;
+      renderUsers();
+      toast(next ? "Account frozen" : "Account unfrozen");
+    });
+    tr.querySelector('[data-a="ban"]').addEventListener("click", async () => {
+      const next = !u.banned;
+      if (next && !window.confirm("Ban " + (u.name || u.email || u.id) + "? The app will refuse to open on their phone.")) return;
+      await updateDoc(doc(db, "users", u.id), { banned: next });
+      u.banned = next;
+      renderUsers();
+      toast(next ? "Account banned" : "Account unbanned");
     });
     body.appendChild(tr);
   });
@@ -466,13 +499,22 @@ function renderWd() {
       <td>${w.status === "pending"
         ? '<button class="btn ok sm" data-a="approve">Approve</button> <button class="btn no sm" data-a="reject">Reject</button>'
         : ""}</td>`;
-    tr.querySelector('[data-a="approve"]')?.addEventListener("click", () => decide(w, "approved"));
+    tr.querySelector('[data-a="approve"]')?.addEventListener("click", () => {
+      // The reference is the real transfer: the UPI or bank reference of the
+      // money that has already left the account. Without one, nothing is marked
+      // paid, so the record cannot claim a payout that did not happen.
+      const ref = window.prompt("UPI / bank reference of the transfer you actually sent to " + (w.upiId || w.name || "this user") + ":");
+      if (ref === null) return;
+      const clean = ref.trim();
+      if (clean.length < 4) { toast("A transfer reference is needed before this is marked paid"); return; }
+      decide(w, "approved", clean);
+    });
     tr.querySelector('[data-a="reject"]')?.addEventListener("click", () => decide(w, "rejected"));
     body.appendChild(tr);
   });
 }
 
-async function decide(w, status) {
+async function decide(w, status, reference) {
   try {
     // One transaction: the request and the ledger settle together, and an
     // approval can never pay out more than the user has actually earned.
@@ -489,7 +531,12 @@ async function decide(w, status) {
         const available = (u.totalEarned || 0) - (u.withdrawn || 0);
         if (amount > available + 0.001) throw new Error("Only Rs " + available.toFixed(2) + " available");
       }
-      tx.update(wRef, { status, reviewedAt: serverTimestamp(), reviewedBy: auth.currentUser.email });
+      tx.update(wRef, {
+        status,
+        reviewedAt: serverTimestamp(),
+        reviewedBy: auth.currentUser.email,
+        ...(reference ? { reference: reference, transferredAt: serverTimestamp() } : {}),
+      });
       if (status === "approved") tx.update(uRef, { withdrawn: increment(amount) });
     });
     w.status = status;
@@ -793,6 +840,7 @@ function ticketRow(t) {
 }
 
 $("ticket-reload").addEventListener("click", loadTickets);
+
 // ---------- live mode ----------
 // Two locks, on purpose. This panel switch is one; the build flag
 // (--dart-define=ALLOW_LIVE_ADS=true) is the other, and every delivered APK is
@@ -834,4 +882,143 @@ $("live-off").addEventListener("click", async () => {
     liveModeDeactivatedAt: new Date().toISOString(),
   }, "Live mode is off");
   renderLiveState();
+});
+
+// ---------- KYC ----------
+function fillKycForm() {
+  $("kycPrice").value = CFG.kycPrice ?? 0;
+  $("kycVideoUrl").value = CFG.kycVideoUrl || "";
+}
+
+$("save-kyc").addEventListener("click", () => saveConfig({
+  kycPrice: num($("kycPrice").value),
+  kycVideoUrl: $("kycVideoUrl").value.trim(),
+}, "KYC settings saved"));
+
+async function loadKyc() {
+  await loadUsers();
+  renderKyc();
+}
+
+function renderKyc() {
+  const body = $("kyc-table").querySelector("tbody");
+  const list = usersCache
+    .filter((u) => u.kycRequest && typeof u.kycRequest === "object")
+    .sort((a, b) => (b.kycRequest?.submittedAt?.seconds || 0) - (a.kycRequest?.submittedAt?.seconds || 0));
+  body.innerHTML = "";
+  if (!list.length) {
+    body.innerHTML = '<tr><td colspan="6" class="empty">No KYC requests yet.</td></tr>';
+    return;
+  }
+  list.forEach((u) => {
+    const k = u.kycRequest || {};
+    const status = k.status || "pending";
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${textHtml(u.name || k.name || "-")}<div class="muted tiny">${textHtml(u.email || "-")}</div></td>
+      <td>${textHtml(k.age || "-")}</td>
+      <td class="muted">${textHtml(k.phone || "-")}</td>
+      <td class="muted">${textHtml(k.address || "-")}</td>
+      <td><span class="pill ${status === "approved" ? "verified" : "none"}">${textHtml(status)}</span></td>
+      <td><button class="btn ${status === "approved" ? "no" : "ok"} sm">${status === "approved" ? "Undo approval" : "Approve KYC"}</button></td>`;
+    tr.querySelector("button").addEventListener("click", async () => {
+      const approving = status !== "approved";
+      await updateDoc(doc(db, "users", u.id), {
+        kycStatus: approving ? "verified" : "none",
+        kycRequest: { ...k, status: approving ? "approved" : "pending", decidedAt: serverTimestamp() },
+      });
+      toast(approving ? "KYC approved" : "KYC approval removed");
+      loadKyc();
+    });
+    body.appendChild(tr);
+  });
+}
+
+// ---------- codes ----------
+async function loadCodes() {
+  const snap = await getDocs(collection(db, "codes"));
+  const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  const body = $("codes-table").querySelector("tbody");
+  body.innerHTML = "";
+  if (!list.length) {
+    body.innerHTML = '<tr><td colspan="5" class="empty">No codes yet. Create the first one.</td></tr>';
+    return;
+  }
+  list.forEach((c) => {
+    const used = Array.isArray(c.usedBy) ? c.usedBy.length : 0;
+    const max = Number(c.maxUses) || 0;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><b>${textHtml(c.id)}</b></td>
+      <td>${textHtml(String(c.coins || 0))}</td>
+      <td class="muted">${used}${max ? " / " + max : " (unlimited)"}</td>
+      <td><button class="btn ${c.active === false ? "no" : "ok"} sm" data-a="toggle">${c.active === false ? "Off" : "On"}</button></td>
+      <td><button class="btn no sm" data-a="del">Delete</button></td>`;
+    tr.querySelector('[data-a="toggle"]').addEventListener("click", async () => {
+      await updateDoc(doc(db, "codes", c.id), { active: c.active === false });
+      toast(c.active === false ? "Code turned on" : "Code turned off");
+      loadCodes();
+    });
+    tr.querySelector('[data-a="del"]').addEventListener("click", async () => {
+      if (!window.confirm("Delete code " + c.id + "? It stops working immediately.")) return;
+      await deleteDoc(doc(db, "codes", c.id));
+      toast("Code deleted");
+      loadCodes();
+    });
+    body.appendChild(tr);
+  });
+}
+
+$("add-code").addEventListener("click", async () => {
+  const code = ($("new-code").value || "").trim().toUpperCase();
+  const coins = Math.floor(num($("new-code-coins").value));
+  const maxUses = Math.max(0, Math.floor(num($("new-code-max").value)));
+  if (!/^[A-Z0-9]{4,16}$/.test(code)) { toast("Code: 4 to 16 letters or numbers"); return; }
+  if (coins <= 0) { toast("Coins must be more than 0"); return; }
+  const existing = await getDoc(doc(db, "codes", code));
+  if (existing.exists()) { toast("That code already exists"); return; }
+  await setDoc(doc(db, "codes", code), {
+    code, coins, maxUses, active: true, usedBy: [], createdAt: serverTimestamp(),
+  });
+  $("new-code").value = "";
+  $("new-code-coins").value = "";
+  $("new-code-max").value = "";
+  toast("Code " + code + " created");
+  loadCodes();
+});
+
+// ---------- WatchPays gateway ----------
+async function loadGateway() {
+  $("gw-state").textContent = "Loading...";
+  try {
+    const snap = await getDoc(doc(db, "config", "gateway"));
+    const g = snap.exists() ? snap.data() : {};
+    $("gw-merchant").value = g.merchantId || "";
+    $("gw-key").value = "";
+    $("gw-callback").value = g.callbackBaseUrl || "";
+    $("gw-key").placeholder = g.payinKey ? "saved (write-only, type to replace)" : "payin key from WatchPays";
+    $("gw-state").textContent = g.updatedAt ? "Last saved " + new Date(g.updatedAt.seconds * 1000).toLocaleString() : "Nothing saved yet.";
+  } catch (e) {
+    $("gw-state").textContent = "Could not read the gateway document: " + (e.code || e.message);
+  }
+}
+
+$("save-gateway").addEventListener("click", async () => {
+  const merchantId = ($("gw-merchant").value || "").trim();
+  const payinKey = ($("gw-key").value || "").trim();
+  const callbackBaseUrl = ($("gw-callback").value || "").trim();
+  if (!merchantId) { toast("Merchant id is needed"); return; }
+  if (callbackBaseUrl && !/^https:\/\//.test(callbackBaseUrl)) { toast("Callback URL must start with https://"); return; }
+  try {
+    const patch = { merchantId, callbackBaseUrl, updatedAt: serverTimestamp() };
+    if (payinKey) patch.payinKey = payinKey;
+    await setDoc(doc(db, "config", "gateway"), patch, { merge: true });
+    $("gw-key").value = "";
+    $("gw-key").placeholder = "saved (write-only, type to replace)";
+    $("gw-state").textContent = "Saved " + new Date().toLocaleTimeString();
+    toast("Gateway settings saved");
+  } catch (e) {
+    toast("Save failed: " + (e.code || e.message));
+  }
 });

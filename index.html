@@ -40,6 +40,9 @@
       <button data-view="howto" class="nav-item">How to earn</button>
       <button data-view="users" class="nav-item">Users</button>
       <button data-view="withdrawals" class="nav-item">Withdrawals</button>
+      <button data-view="kyc" class="nav-item">KYC</button>
+      <button data-view="gateway" class="nav-item">WatchPays</button>
+      <button data-view="codes" class="nav-item">Codes</button>
       <button data-view="money" class="nav-item">Money settings</button>
       <button data-view="referrals" class="nav-item">Referrals</button>
       <button data-view="announcements" class="nav-item">Announcements</button>
@@ -130,6 +133,62 @@
         </div>
       </div>
       <div class="actions"><button class="btn primary" id="save-money">Save changes</button></div>
+    </section>
+
+
+    <section id="view-kyc" class="view hidden">
+      <div class="card">
+        <h3>KYC price</h3>
+        <p class="muted tiny">The app reads this on the KYC screen. Payment is not connected yet, so nothing is charged; the number is what the app shows.</p>
+        <div class="grid2">
+          <div><label>KYC price (Rs)</label><input id="kycPrice" type="number" min="0" step="1" /></div>
+          <div><label>KYC video URL</label><input id="kycVideoUrl" type="url" placeholder="https://youtu.be/..." /></div>
+        </div>
+        <div class="actions"><button class="btn primary" id="save-kyc">Save KYC settings</button></div>
+      </div>
+      <div class="card">
+        <h3>KYC requests</h3>
+        <p class="muted tiny">A user fills the KYC form and submits it from the app. Only this panel can mark an account verified, and a verified account is the only one that can start a withdrawal.</p>
+        <div class="table-wrap"><table id="kyc-table"><thead><tr><th>User</th><th>Age</th><th>Phone</th><th>Address</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+
+    <section id="view-gateway" class="view hidden">
+      <div class="card">
+        <h3>WatchPays collection account</h3>
+        <p class="muted tiny">These three values are the gateway account. They are saved in a document only the admin panel can read: the app never sees them, and they are never in the app or in the public site files. The callback Worker reads them from the database with its own service account, not from this page.</p>
+        <div class="grid2">
+          <div><label>Merchant id</label><input id="gw-merchant" placeholder="merchant id from WatchPays" autocomplete="off" /></div>
+          <div><label>Payin key</label><input id="gw-key" type="password" placeholder="payin key from WatchPays" autocomplete="new-password" /></div>
+        </div>
+        <div class="mt"><label>Callback base URL</label><input id="gw-callback" type="url" placeholder="https://sharkad-callback.workers.dev" /></div>
+        <p class="muted tiny mt">Leave the payin key empty to keep the one already saved. The key is write-only from here: it is never shown back on this page.</p>
+        <div class="actions"><button class="btn primary" id="save-gateway">Save gateway settings</button></div>
+        <div id="gw-state" class="muted tiny mt"></div>
+      </div>
+      <div class="card">
+        <h3>How a KYC payment is confirmed</h3>
+        <p class="muted tiny">The app asks the Worker for an order, and the Worker creates it at WatchPays with a signature and a callback token that only the Worker knows. When a callback arrives, the Worker ignores what the callback says and re-reads the order it stored: the token must match a pending order, the amount must equal the KYC price, the order number must match, and the order must not already be used. Only then is that one KYC marked paid, in the same write that spends the token.</p>
+        <p class="muted tiny"><b>This stops casual forgery, not someone who has the token.</b> The only real fix is a signed callback or a status API at the gateway, and neither has been found at WatchPays yet.</p>
+      </div>
+    </section>
+
+    <section id="view-codes" class="view hidden">
+      <div class="card">
+        <h3>Create a code</h3>
+        <p class="muted tiny">A user types the code in the app's Code section and receives coins. Each account can redeem a code once, and a code stops working once its uses run out. Uses of 0 means unlimited.</p>
+        <div class="grid4">
+          <div><label>Code</label><input id="new-code" placeholder="SHARK100" autocomplete="off" /></div>
+          <div><label>Coins</label><input id="new-code-coins" type="number" min="1" /></div>
+          <div><label>Uses (0 = unlimited)</label><input id="new-code-max" type="number" min="0" /></div>
+        </div>
+        <div class="actions"><button class="btn primary" id="add-code">Create code</button></div>
+      </div>
+      <div class="card">
+        <h3>Codes</h3>
+        <div class="table-wrap"><table id="codes-table"><thead><tr><th>Code</th><th>Coins</th><th>Used</th><th>Active</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
     </section>
 
     <section id="view-referrals" class="view hidden">
