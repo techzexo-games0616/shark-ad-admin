@@ -40,6 +40,11 @@
       <button data-view="howto" class="nav-item">How to earn</button>
       <button data-view="users" class="nav-item">Users</button>
       <button data-view="withdrawals" class="nav-item">Withdrawals</button>
+      <button data-view="money" class="nav-item">Money settings</button>
+      <button data-view="referrals" class="nav-item">Referrals</button>
+      <button data-view="announcements" class="nav-item">Announcements</button>
+      <button data-view="faq" class="nav-item">FAQ</button>
+      <button data-view="support" class="nav-item">Support tickets</button>
       <button data-view="settings" class="nav-item">Unity &amp; support</button>
       <button data-view="demo" class="nav-item">Demo &amp; channels</button>
     </nav>
@@ -99,6 +104,70 @@
         </div>
       </div>
       <div class="actions"><button class="btn primary" id="save-rates">Save changes</button></div>
+    </section>
+
+    <section id="view-money" class="view hidden">
+      <div class="card">
+        <h3>Referral money</h3>
+        <p class="muted tiny">Paid once per friend, from the Referrals screen, when that friend has watched their first ad. A cap of 0 means no cap.</p>
+        <div class="grid4">
+          <div><label>Referrer gets (Rs)</label><input id="ref-referrer" type="number" step="0.01" /></div>
+          <div><label>Friend gets (Rs)</label><input id="ref-referee" type="number" step="0.01" /></div>
+          <div><label>Cap per person</label><input id="ref-cap" type="number" min="0" /></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Points and spin</h3>
+        <p class="muted tiny">Every ad pays points. A spin costs points and pays one prize from the list. The app reads these values on every ad and every spin.</p>
+        <div class="grid4">
+          <div><label>Points per ad</label><input id="pointsPerAd" type="number" min="1" /></div>
+          <div><label>Spin cost (points)</label><input id="spinCost" type="number" min="1" /></div>
+          <div><label>Ads before a spin</label><input id="spinAdsRequired" type="number" min="1" /></div>
+          <div><label>Points per rupee</label><input id="pointsPerRupee" type="number" min="1" /></div>
+        </div>
+        <div class="grid2 mt">
+          <div><label>Spin prizes (points, comma separated)</label><input id="spinPrizes" placeholder="20, 50, 100, 200, 500" /></div>
+        </div>
+      </div>
+      <div class="actions"><button class="btn primary" id="save-money">Save changes</button></div>
+    </section>
+
+    <section id="view-referrals" class="view hidden">
+      <div class="card">
+        <h3>Referral payouts</h3>
+        <p class="muted tiny" id="ref-rules"></p>
+        <p class="muted tiny">A friend's code is filed when they register. Paying moves both balances and the referral status in one transaction, so nobody is paid twice.</p>
+        <div class="table-wrap"><table id="ref-table"><thead><tr><th>Friend</th><th>Code</th><th>Referrer</th><th>Ads watched</th><th>Filed</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="actions"><button class="btn ghost" id="ref-reload">Refresh</button></div>
+      </div>
+    </section>
+
+    <section id="view-announcements" class="view hidden">
+      <div class="card">
+        <h3>Announcements</h3>
+        <p class="muted tiny">Shown in the app notification centre, newest first. A hidden announcement stays saved and is not sent to the app.</p>
+        <div id="ann-list" class="stack"></div>
+        <button class="btn ghost" id="add-ann">+ New announcement</button>
+      </div>
+    </section>
+
+    <section id="view-faq" class="view hidden">
+      <div class="card">
+        <h3>FAQ</h3>
+        <p class="muted tiny">These are the questions the app shows on the Help screen. While this is empty the app says so instead of showing made-up answers.</p>
+        <div id="faq-list" class="stack"></div>
+        <button class="btn ghost" id="add-faq">+ Add question</button>
+      </div>
+      <div class="actions"><button class="btn primary" id="save-faq">Save changes</button></div>
+    </section>
+
+    <section id="view-support" class="view hidden">
+      <div class="card">
+        <h3>Support tickets</h3>
+        <p class="muted tiny">A reply typed here appears on that user's ticket inside the app.</p>
+        <div id="ticket-list" class="stack"></div>
+        <div class="actions"><button class="btn ghost" id="ticket-reload">Refresh</button></div>
+      </div>
     </section>
 
     <section id="view-banners" class="view hidden">
