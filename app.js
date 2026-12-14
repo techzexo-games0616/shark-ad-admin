@@ -201,6 +201,9 @@ function fillForms() {
   $("howToSteps").value = (CFG.howToSteps || []).join("\n");
   $("unityGameId").value = CFG.unityGameId || "";
   $("unityRewardedId").value = CFG.unityRewardedId || "";
+  $("live-game-id").value = CFG.unityGameId || "";
+  $("live-ad-id").value = CFG.unityRewardedId || "";
+  renderLiveState();
   $("telegramUrl").value = CFG.telegramUrl || "";
   $("whatsappUrl").value = CFG.whatsappUrl || "";
   $("demoWithdrawToasts").value = CFG.demoWithdrawToasts === false ? "false" : "true";
@@ -790,3 +793,45 @@ function ticketRow(t) {
 }
 
 $("ticket-reload").addEventListener("click", loadTickets);
+// ---------- live mode ----------
+// Two locks, on purpose. This panel switch is one; the build flag
+// (--dart-define=ALLOW_LIVE_ADS=true) is the other, and every delivered APK is
+// built without it. Saving a Unity id above never turns live mode on.
+function renderLiveState() {
+  const on = CFG.liveModeEnabled === true;
+  const when = CFG.liveModeActivatedAt ? new Date(CFG.liveModeActivatedAt).toLocaleString() : "";
+  const by = CFG.liveModeActivatedBy || "";
+  $("live-state").innerHTML =
+    `<div><span class="muted">Live mode</span><b>${on ? "ON" : "OFF"}</b></div>` +
+    `<div><span class="muted">Switched on</span><b>${on && when ? textHtml(when) : "never"}</b></div>` +
+    `<div><span class="muted">By</span><b>${on && by ? textHtml(by) : "-"}</b></div>`;
+}
+
+$("live-on").addEventListener("click", async () => {
+  if ($("live-phrase").value.trim() !== "ENABLE LIVE MODE") {
+    toast("Type ENABLE LIVE MODE exactly, in capitals");
+    return;
+  }
+  const gid = ($("live-game-id").value || "").trim();
+  const aid = ($("live-ad-id").value || "").trim();
+  if (!gid || !aid) { toast("Both Unity ids are needed before live mode can be on"); return; }
+  const ok = confirm("This turns on the only path that can serve a real ad and move real money. Unity prohibits rewarding ad views with cash or real-world value. Continue?");
+  if (!ok) return;
+  await saveConfig({
+    unityGameId: gid,
+    unityRewardedId: aid,
+    liveModeEnabled: true,
+    liveModeActivatedAt: new Date().toISOString(),
+    liveModeActivatedBy: auth.currentUser ? auth.currentUser.email : "",
+  }, "Live mode is ON");
+  $("live-phrase").value = "";
+  renderLiveState();
+});
+
+$("live-off").addEventListener("click", async () => {
+  await saveConfig({
+    liveModeEnabled: false,
+    liveModeDeactivatedAt: new Date().toISOString(),
+  }, "Live mode is off");
+  renderLiveState();
+});
