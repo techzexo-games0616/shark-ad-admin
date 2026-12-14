@@ -47,12 +47,48 @@ function toast(text) {
 }
 
 // ---------- auth ----------
+// The code is a curtain in front of a real Firebase session: the database
+// rules still decide what the panel can read or write. The unlock lives in
+// sessionStorage, so a refresh, a new tab or a new window asks for the code
+// again instead of walking straight into a saved session.
+const UNLOCK_KEY = "sa-unlocked";
+function isUnlocked() { try { return sessionStorage.getItem(UNLOCK_KEY) === "1"; } catch (_) { return false; } }
+function unlock() { try { sessionStorage.setItem(UNLOCK_KEY, "1"); } catch (_) {} }
+function lock() { try { sessionStorage.removeItem(UNLOCK_KEY); } catch (_) {} }
+
+function openPanel(user) {
+  $("login").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  $("who").textContent = user.email || "";
+  boot();
+}
+
+function showGate(message) {
+  $("app").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  $("login-msg").textContent = message || "";
+}
+
 $("creds-btn").addEventListener("click", async () => {
+  const btn = $("creds-btn");
+  btn.disabled = true;
+  $("login-msg").textContent = "";
   try {
     const c = await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
-    if (!admins.includes((c.user.email || "").toLowerCase())) { $("login-msg").textContent = "This account is not an admin for Shark Ad."; await signOut(auth); return; }
-    $("login").classList.add("hidden");
-  } catch (err) { $("login-msg").textContent = "Sign in failed: " + (err.code || err.message); }
+    const admins = await loadAdmins();
+    if (!admins.includes((c.user.email || "").toLowerCase())) {
+      $("login-msg").textContent = "This account is not an admin for Shark Ad.";
+      await signOut(auth);
+      return;
+    }
+    $("password").value = "";
+    unlock();
+    openPanel(c.user);
+  } catch (err) {
+    $("login-msg").textContent = "Sign in failed: " + (err.code || err.message);
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 $("login-form").addEventListener("submit", async (e) => {
@@ -62,13 +98,20 @@ $("login-form").addEventListener("submit", async (e) => {
   $("login-msg").textContent = "";
   try {
     if ($("code").value.trim() !== "0616") { $("login-msg").textContent = "Galat code."; return; }
-    if (!auth.currentUser) { $("creds").classList.remove("hidden"); $("login-msg").textContent = "Pehle ek baar admin account se sign in karo."; return; }
-    const cred = { user: auth.currentUser };
-    const admins = await loadAdmins();
-    if (!admins.includes((cred.user.email || "").toLowerCase())) {
-      await signOut(auth);
-      $("login-msg").textContent = "This account is not an admin for Shark Ad.";
+    if (!auth.currentUser) {
+      $("creds").classList.remove("hidden");
+      $("login-msg").textContent = "Pehle ek baar admin account se sign in karo.";
+      return;
     }
+    const admins = await loadAdmins();
+    if (!admins.includes((auth.currentUser.email || "").toLowerCase())) {
+      $("login-msg").textContent = "This account is not an admin for Shark Ad.";
+      await signOut(auth);
+      return;
+    }
+    $("code").value = "";
+    unlock();
+    openPanel(auth.currentUser);
   } catch (err) {
     $("login-msg").textContent = "Sign in failed: " + (err.code || err.message);
   } finally {
@@ -76,7 +119,10 @@ $("login-form").addEventListener("submit", async (e) => {
   }
 });
 
-$("logout").addEventListener("click", () => signOut(auth));
+$("logout").addEventListener("click", async () => {
+  lock();
+  await signOut(auth);
+});
 
 async function loadAdmins() {
   const snap = await getDoc(doc(db, "config", "admin"));
@@ -93,17 +139,16 @@ onAuthStateChanged(auth, async (user) => {
   }
   const admins = await loadAdmins();
   if (!admins.includes((user.email || "").toLowerCase())) return;
-  $("login").classList.add("hidden");
-  $("app").classList.remove("hidden");
-  $("who").textContent = user.email;
-  boot();
+  if (!isUnlocked()) { showGate(""); return; }
+  openPanel(user);
 });
 
 // ---------- navigation ----------
 const titles = {
   overview: "Overview", rates: "Rates & limits", banners: "Banners", howto: "How to earn",
-  users: "Users", withdrawals: "Withdrawals", settings: "Unity & support",
-  demo: "Demo & channels",
+  users: "Users", withdrawals: "Withdrawals", money: "Money settings",
+  referrals: "Referrals", faq: "FAQ", announcements: "Announcements",
+  support: "Support tickets", settings: "Unity & support", demo: "Demo & channels",
 };
 document.querySelectorAll(".nav-item").forEach((b) => {
   b.addEventListener("click", () => show(b.dataset.view));
@@ -117,6 +162,10 @@ function show(view) {
   if (view === "users") { renderUsers(); loadUsers(); }
   if (view === "withdrawals") { renderWd(); loadWd(); }
   if (view === "overview") { renderOverview(); loadUsers(); loadWd(); }
+  if (view === "referrals") loadReferrals();
+  if (view === "faq") renderFaq();
+  if (view === "announcements") loadAnnouncements();
+  if (view === "support") loadTickets();
 }
 
 // ---------- config ----------
@@ -159,6 +208,14 @@ function fillForms() {
   $("demoLeaderboard").value = CFG.demoLeaderboard === false ? "false" : "true";
   $("supportEmail").value = CFG.supportEmail || "";
   $("kycUrl").value = CFG.kycUrl || "";
+  $("ref-referrer").value = CFG.referralBonusReferrer ?? 0;
+  $("ref-referee").value = CFG.referralBonusReferee ?? 0;
+  $("ref-cap").value = CFG.referralCap ?? 0;
+  $("pointsPerAd").value = CFG.pointsPerAd ?? 20;
+  $("spinCost").value = CFG.spinCost ?? 100;
+  $("spinAdsRequired").value = CFG.spinAdsRequired ?? 5;
+  $("spinPrizes").value = (CFG.spinPrizes || [20, 50, 100, 200, 500]).join(", ");
+  $("pointsPerRupee").value = CFG.pointsPerRupee ?? 1000;
 }
 
 // Escape Firestore data before inserting fields into fixed markup.
@@ -438,3 +495,296 @@ async function decide(w, status) {
     toast("Could not update: " + (e.code || e.message));
   }
 }
+
+// ---------- money settings ----------
+$("save-money").addEventListener("click", async () => {
+  const prizes = ($("spinPrizes").value || "")
+    .split(",").map((s) => parseInt(s.trim(), 10)).filter((n) => Number.isFinite(n) && n > 0);
+  if (!prizes.length) { toast("Spin prizes: type at least one number, like 20, 50, 100"); return; }
+  if (num($("spinCost").value) <= 0) { toast("Spin cost must be more than 0 points"); return; }
+  if (num($("pointsPerAd").value) <= 0) { toast("Points per ad must be more than 0"); return; }
+  await saveConfig({
+    referralBonusReferrer: num($("ref-referrer").value),
+    referralBonusReferee: num($("ref-referee").value),
+    referralCap: Math.max(0, Math.floor(num($("ref-cap").value))),
+    pointsPerAd: Math.floor(num($("pointsPerAd").value)),
+    spinCost: Math.floor(num($("spinCost").value)),
+    spinAdsRequired: Math.max(1, Math.floor(num($("spinAdsRequired").value))),
+    spinPrizes: prizes,
+    pointsPerRupee: Math.max(1, Math.floor(num($("pointsPerRupee").value))),
+  }, "Money settings saved");
+});
+
+// ---------- referrals ----------
+// The app files one document per friend, keyed by their own uid, carrying the
+// code they typed. A code is the first six characters of the referrer's uid, so
+// the referrer is found by computing every account's code once.
+let refRows = [];
+let refByCode = {};
+
+function codeFor(uid) {
+  const clean = String(uid || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  if (!clean) return "SHARK";
+  return clean.length <= 6 ? clean : clean.slice(0, 6);
+}
+
+function adsWatchedOf(u) {
+  const m = (u && u.adsWatched) || {};
+  return Object.keys(m).reduce((s, k) => s + (Number(m[k]) || 0), 0);
+}
+
+function paidCountFor(code) {
+  return refRows.filter((r) => r.code === code && r.status === "settled").length;
+}
+
+async function loadReferrals() {
+  const body = $("ref-table").querySelector("tbody");
+  body.innerHTML = '<tr><td colspan="7" class="empty">Loading...</td></tr>';
+  try {
+    const [rSnap, uSnap] = await Promise.all([
+      getDocs(collection(db, "referrals")),
+      getDocs(collection(db, "users")),
+    ]);
+    const byId = {};
+    refByCode = {};
+    uSnap.forEach((d) => {
+      const u = { id: d.id, ...d.data() };
+      byId[u.id] = u;
+      refByCode[codeFor(u.id)] = u;
+    });
+    refRows = rSnap.docs.map((d) => ({ id: d.id, ...d.data(), friend: byId[d.id] || null }));
+    renderReferrals();
+  } catch (e) {
+    body.innerHTML = '<tr><td colspan="7" class="empty">' + textHtml(e.code || e.message) + "</td></tr>";
+  }
+}
+
+function renderReferrals() {
+  const body = $("ref-table").querySelector("tbody");
+  const bR = num(CFG.referralBonusReferrer);
+  const bF = num(CFG.referralBonusReferee);
+  const cap = num(CFG.referralCap);
+  $("ref-rules").textContent =
+    "Referrer " + money(bR) + ", friend " + money(bF) + ", cap " +
+    (cap > 0 ? cap + " paid referrals per person" : "none");
+  body.innerHTML = "";
+  if (!refRows.length) {
+    body.innerHTML = '<tr><td colspan="7" class="empty">No referrals filed yet.</td></tr>';
+    return;
+  }
+  const list = refRows.slice().sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  list.forEach((r) => {
+    const referrer = refByCode[r.code] || null;
+    const watched = adsWatchedOf(r.friend);
+    const when = r.createdAt?.seconds ? new Date(r.createdAt.seconds * 1000).toLocaleString() : "-";
+    const capLeft = cap <= 0 || paidCountFor(r.code) < cap;
+    const canSettle = r.status === "pending" && !!referrer && watched > 0 && capLeft;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${textHtml(r.friend?.name || r.id.slice(0, 8))}</td>
+      <td class="muted">${textHtml(r.code || "-")}</td>
+      <td>${textHtml(referrer?.name || "no account has this code")}</td>
+      <td>${watched}</td>
+      <td class="muted">${textHtml(when)}</td>
+      <td><span class="pill ${["pending", "settled", "rejected"].includes(r.status) ? r.status : ""}">${textHtml(r.status || "pending")}</span></td>
+      <td>${r.status === "pending"
+        ? `<button class="btn ok sm" data-a="settle"${canSettle ? "" : " disabled"} title="${canSettle ? "" : textHtml(watched < 1 ? "Friend has not watched an ad yet" : (!referrer ? "No account owns this code" : "Cap reached"))}">Pay ${textHtml(money(bR + bF))}</button> <button class="btn no sm" data-a="reject">Reject</button>`
+        : ""}</td>`;
+    tr.querySelector('[data-a="settle"]')?.addEventListener("click", () => settleReferral(r));
+    tr.querySelector('[data-a="reject"]')?.addEventListener("click", () => rejectReferral(r));
+    body.appendChild(tr);
+  });
+}
+
+async function settleReferral(r) {
+  const referrer = refByCode[r.code];
+  if (!referrer) { toast("No account owns the code " + r.code); return; }
+  if (referrer.id === r.id) { toast("A friend cannot be their own referrer"); return; }
+  const bR = num(CFG.referralBonusReferrer);
+  const bF = num(CFG.referralBonusReferee);
+  try {
+    // One transaction: both balances and the referral status move together, so a
+    // referral can never be paid twice and a friend cannot be paid for nothing.
+    await runTransaction(db, async (tx) => {
+      const refRef = doc(db, "referrals", r.id);
+      const friendRef = doc(db, "users", r.id);
+      const referrerRef = doc(db, "users", referrer.id);
+      const refSnap = await tx.get(refRef);
+      const friendSnap = await tx.get(friendRef);
+      const referrerSnap = await tx.get(referrerRef);
+      if (!refSnap.exists()) throw new Error("Referral is gone");
+      if (refSnap.data().status !== "pending") throw new Error("Already " + refSnap.data().status);
+      if (!friendSnap.exists()) throw new Error("Friend account is gone");
+      if (!referrerSnap.exists()) throw new Error("Referrer account is gone");
+      if (adsWatchedOf(friendSnap.data()) < 1) throw new Error("Friend has not watched an ad yet");
+      if (bR > 0) tx.update(referrerRef, { totalEarned: increment(bR) });
+      if (bF > 0) tx.update(friendRef, { totalEarned: increment(bF) });
+      tx.update(refRef, {
+        status: "settled",
+        referrerUid: referrer.id,
+        referrerBonus: bR,
+        refereeBonus: bF,
+        settledAt: serverTimestamp(),
+        settledBy: auth.currentUser.email,
+      });
+    });
+    toast("Referral paid to both accounts");
+    await loadReferrals();
+    await loadUsers();
+  } catch (e) {
+    toast("Could not settle: " + (e.code || e.message));
+  }
+}
+
+async function rejectReferral(r) {
+  try {
+    await updateDoc(doc(db, "referrals", r.id), {
+      status: "rejected",
+      rejectedAt: serverTimestamp(),
+      rejectedBy: auth.currentUser.email,
+    });
+    toast("Referral rejected");
+    await loadReferrals();
+  } catch (e) {
+    toast("Could not reject: " + (e.code || e.message));
+  }
+}
+
+$("ref-reload").addEventListener("click", loadReferrals);
+
+// ---------- FAQ ----------
+let faqRows = [];
+
+function renderFaq() {
+  faqRows = (CFG.faq || []).map((f) => ({ q: f.q || f.question || "", a: f.a || f.answer || "" }));
+  paintFaq();
+}
+
+function paintFaq() {
+  const wrap = $("faq-list");
+  wrap.innerHTML = "";
+  if (!faqRows.length) {
+    wrap.innerHTML = '<div class="empty">No questions yet. The app tells the user the FAQ is empty until you write one.</div>';
+  }
+  faqRows.forEach((row, i) => {
+    const box = document.createElement("div");
+    box.className = "banner-row";
+    box.innerHTML = `
+      <input data-f="q" placeholder="Question" value="${textHtml(row.q)}" />
+      <textarea data-f="a" rows="2" placeholder="Answer">${textHtml(row.a)}</textarea>
+      <button class="btn no sm" title="Remove">x</button>`;
+    box.querySelectorAll("[data-f]").forEach((el) => {
+      el.addEventListener("input", () => { faqRows[i][el.dataset.f] = el.value; });
+    });
+    box.querySelector("button").addEventListener("click", () => { faqRows.splice(i, 1); paintFaq(); });
+    wrap.appendChild(box);
+  });
+}
+
+$("add-faq").addEventListener("click", () => { faqRows.push({ q: "", a: "" }); paintFaq(); });
+
+$("save-faq").addEventListener("click", async () => {
+  const rows = faqRows.filter((r) => r.q.trim()).map((r) => ({ q: r.q.trim(), a: r.a.trim() }));
+  if (!rows.length) { toast("Write at least one question"); return; }
+  await saveConfig({ faq: rows }, "FAQ saved");
+});
+
+// ---------- announcements ----------
+async function loadAnnouncements() {
+  const list = $("ann-list");
+  list.innerHTML = '<div class="empty">Loading...</div>';
+  try {
+    const snap = await getDocs(collection(db, "announcements"));
+    const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    rows.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    list.innerHTML = "";
+    if (!rows.length) list.innerHTML = '<div class="empty">No announcements yet.</div>';
+    rows.forEach((a) => list.appendChild(annRow(a)));
+  } catch (e) {
+    list.innerHTML = '<div class="empty">' + textHtml(e.code || e.message) + "</div>";
+  }
+}
+
+function annRow(a) {
+  const box = document.createElement("div");
+  box.className = "banner-row";
+  box.innerHTML = `
+    <input data-f="title" placeholder="Title" value="${textHtml(a.title || "")}" />
+    <textarea data-f="body" rows="2" placeholder="Message">${textHtml(a.body || "")}</textarea>
+    <select data-f="active">
+      <option value="true"${a.active !== false ? " selected" : ""}>Live</option>
+      <option value="false"${a.active === false ? " selected" : ""}>Hidden</option>
+    </select>
+    <button class="btn ok sm" data-a="save">Save</button>
+    <button class="btn no sm" data-a="del" title="Delete">x</button>`;
+  box.querySelector('[data-a="save"]').addEventListener("click", async () => {
+    const title = box.querySelector('[data-f="title"]').value.trim();
+    const body = box.querySelector('[data-f="body"]').value.trim();
+    const active = box.querySelector('[data-f="active"]').value === "true";
+    if (!title || !body) { toast("Title and message are both needed"); return; }
+    try {
+      await updateDoc(doc(db, "announcements", a.id), { title, body, active });
+      toast(active ? "Announcement is live" : "Announcement saved, hidden");
+    } catch (e) { toast("Could not save: " + (e.code || e.message)); }
+  });
+  box.querySelector('[data-a="del"]').addEventListener("click", async () => {
+    try {
+      await deleteDoc(doc(db, "announcements", a.id));
+      toast("Announcement deleted");
+      loadAnnouncements();
+    } catch (e) { toast("Could not delete: " + (e.code || e.message)); }
+  });
+  return box;
+}
+
+$("add-ann").addEventListener("click", async () => {
+  try {
+    await addDoc(collection(db, "announcements"), {
+      title: "", body: "", active: false, createdAt: serverTimestamp(),
+    });
+    toast("Draft added - write it, then set it Live");
+    loadAnnouncements();
+  } catch (e) { toast("Could not add: " + (e.code || e.message)); }
+});
+
+// ---------- support tickets ----------
+async function loadTickets() {
+  const list = $("ticket-list");
+  list.innerHTML = '<div class="empty">Loading...</div>';
+  try {
+    const snap = await getDocs(collection(db, "tickets"));
+    const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    rows.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    list.innerHTML = "";
+    if (!rows.length) list.innerHTML = '<div class="empty">No tickets yet.</div>';
+    rows.forEach((t) => list.appendChild(ticketRow(t)));
+  } catch (e) {
+    list.innerHTML = '<div class="empty">' + textHtml(e.code || e.message) + "</div>";
+  }
+}
+
+function ticketRow(t) {
+  const box = document.createElement("div");
+  box.className = "banner-row";
+  const when = t.createdAt?.seconds ? new Date(t.createdAt.seconds * 1000).toLocaleString() : "-";
+  box.innerHTML = `
+    <div class="tiny muted">${textHtml(t.name || "")} - ${textHtml(t.email || "")} - ${textHtml(when)} - <b>${textHtml(t.status || "open")}</b></div>
+    <input data-f="subject" value="${textHtml(t.subject || "(no subject)")}" readonly />
+    <textarea rows="2" readonly>${textHtml(t.message || "")}</textarea>
+    <textarea rows="2" data-f="reply" placeholder="Reply to this user">${textHtml(t.reply || "")}</textarea>
+    <button class="btn ok sm">Send reply</button>`;
+  box.querySelector("button").addEventListener("click", async () => {
+    const reply = box.querySelector('[data-f="reply"]').value.trim();
+    if (!reply) { toast("Write the reply first"); return; }
+    try {
+      await updateDoc(doc(db, "tickets", t.id), {
+        reply, status: "answered", repliedAt: serverTimestamp(), repliedBy: auth.currentUser.email,
+      });
+      toast("Reply saved - it shows on the user's ticket in the app");
+      loadTickets();
+    } catch (e) { toast("Could not reply: " + (e.code || e.message)); }
+  });
+  return box;
+}
+
+$("ticket-reload").addEventListener("click", loadTickets);
