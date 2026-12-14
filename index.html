@@ -17,7 +17,15 @@
     <p class="muted">Enter the access code to open the panel.</p>
     <label>Access code</label>
     <input id="code" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required />
-    <button class="btn primary" type="submit" id="login-btn">Open panel</button>
+    
+    <div id="creds" class="hidden">
+      <p class="muted">First time on this browser: sign in once with the admin account. After that the code alone opens the panel.</p>
+      <label>Email</label>
+      <input id="email" type="email" autocomplete="username" />
+      <label>Password</label>
+      <input id="password" type="password" autocomplete="current-password" />
+      <button class="btn" type="button" id="creds-btn">Sign in</button>
+    </div><button class="btn primary" type="submit" id="login-btn">Open panel</button>
     <p id="login-msg" class="msg"></p>
   </form>
 </div>
