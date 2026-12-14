@@ -14,12 +14,10 @@
   <form id="login-form" class="login-card">
     <div class="brand-badge">SA</div>
     <h1>Shark Ad admin</h1>
-    <p class="muted">Sign in with your admin account.</p>
-    <label>Email</label>
-    <input id="email" type="email" autocomplete="username" required />
-    <label>Password</label>
-    <input id="password" type="password" autocomplete="current-password" required />
-    <button class="btn primary" type="submit" id="login-btn">Sign in</button>
+    <p class="muted">Enter the access code to open the panel.</p>
+    <label>Access code</label>
+    <input id="code" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required />
+    <button class="btn primary" type="submit" id="login-btn">Open panel</button>
     <p id="login-msg" class="msg"></p>
   </form>
 </div>
