@@ -162,7 +162,11 @@
           <div><label>Merchant id</label><input id="gw-merchant" placeholder="merchant id from WatchPays" autocomplete="off" /></div>
           <div><label>Payin key</label><input id="gw-key" type="password" placeholder="payin key from WatchPays" autocomplete="new-password" /></div>
         </div>
-        <div class="mt"><label>Callback base URL</label><input id="gw-callback" type="url" placeholder="https://sharkad-callback.workers.dev" /></div>
+        <div class="grid2 mt">
+          <div><label>Callback base URL</label><input id="gw-callback" type="url" placeholder="https://sharkad-kyc.elzexo0616.workers.dev" /></div>
+          <div><label>Worker URL the app calls</label><input id="gw-payurl" type="url" placeholder="https://sharkad-kyc.elzexo0616.workers.dev" /></div>
+        </div>
+        <p class="muted tiny mt">The Worker URL is what the app uses to start a KYC payment. While it is empty the app's pay button stays off and says payment is not active.</p>
         <p class="muted tiny mt">Leave the payin key empty to keep the one already saved. The key is write-only from here: it is never shown back on this page.</p>
         <div class="actions"><button class="btn primary" id="save-gateway">Save gateway settings</button></div>
         <div id="gw-state" class="muted tiny mt"></div>
