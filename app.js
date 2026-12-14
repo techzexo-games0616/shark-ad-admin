@@ -19,6 +19,7 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+const ADMIN_EMAIL = 'panel-admin@sharkad.app';
 const auth = getAuth(app);
 const db = getFirestore(app);
 
@@ -52,7 +53,7 @@ $("login-form").addEventListener("submit", async (e) => {
   btn.disabled = true;
   $("login-msg").textContent = "";
   try {
-    const cred = await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
+    const cred = await signInWithEmailAndPassword(auth, ADMIN_EMAIL, $("code").value.trim());
     const admins = await loadAdmins();
     if (!admins.includes((cred.user.email || "").toLowerCase())) {
       await signOut(auth);
