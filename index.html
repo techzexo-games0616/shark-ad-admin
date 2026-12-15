@@ -48,6 +48,7 @@
       <button data-view="announcements" class="nav-item">Announcements</button>
       <button data-view="faq" class="nav-item">FAQ</button>
       <button data-view="support" class="nav-item">Support tickets</button>
+      <button data-view="push" class="nav-item">Push notification</button>
       <button data-view="settings" class="nav-item">Unity &amp; support</button>
       <button data-view="demo" class="nav-item">Demo &amp; channels</button>
     </nav>
@@ -276,6 +277,21 @@
       </div>
     </section>
 
+
+    <section id="view-push" class="view hidden">
+      <div class="card">
+        <h3>Send a push notification</h3>
+        <p class="muted tiny">Goes through the Worker to Firebase Cloud Messaging, so it arrives as a real notification on the phone, not just inside the app. With no user id it goes to every account that has registered a device.</p>
+        <div class="mt"><label>Title</label><input id="push-title" placeholder="Aaj ka bonus ready hai" maxlength="80" /></div>
+        <div class="mt"><label>Message</label><textarea id="push-body" rows="3" placeholder="App kholo aur aaj ka check-in claim karo." maxlength="400"></textarea></div>
+        <div class="grid2 mt">
+          <div><label>Send to</label><select id="push-audience"><option value="all">Everyone with the app</option><option value="one">One user id</option></select></div>
+          <div><label>User id (only for one)</label><input id="push-uid" placeholder="paste the uid" /></div>
+        </div>
+        <div class="actions"><button class="btn primary" id="push-send">Send now</button></div>
+        <div id="push-state" class="muted tiny mt"></div>
+      </div>
+    </section>
     <section id="view-settings" class="view hidden">
       <div class="card">
         <h3>Unity Ads</h3>

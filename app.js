@@ -151,7 +151,7 @@ const titles = {
   users: "Users", withdrawals: "Withdrawals", money: "Money settings",
   referrals: "Referrals", faq: "FAQ", announcements: "Announcements",
   support: "Support tickets", settings: "Unity & support", demo: "Demo & channels",
-  kyc: "KYC", codes: "Codes", gateway: "WatchPays",
+  kyc: "KYC", codes: "Codes", gateway: "WatchPays", push: "Push notification",
 };
 document.querySelectorAll(".nav-item").forEach((b) => {
   b.addEventListener("click", () => show(b.dataset.view));
@@ -1067,4 +1067,38 @@ $("save-gate").addEventListener("click", async () => {
     updateUrl: updateUrl.url,
   }, "App gate saved");
   $("gate-state").textContent = "Saved " + new Date().toLocaleTimeString();
+});
+
+// ---------- push ----------
+$("push-send").addEventListener("click", async () => {
+  const title = ($("push-title").value || "").trim();
+  const body = ($("push-body").value || "").trim();
+  const audience = $("push-audience").value;
+  const uid = ($("push-uid").value || "").trim();
+  if (!title || !body) { toast("Title and message are both needed"); return; }
+  if (audience === "one" && !uid) { toast("Paste the user id, or choose Everyone"); return; }
+  const worker = (CFG.kycPayUrl || "").trim().replace(/\/+$/, "");
+  if (!worker) { toast("Set the Worker URL in the WatchPays card first"); return; }
+  $("push-state").textContent = "Sending...";
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const res = await fetch(worker + "/push", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + token },
+      body: JSON.stringify({ title, body, uid: audience === "one" ? uid : "" }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok !== true) {
+      $("push-state").textContent = "Not sent: " + (data.error || res.status);
+      toast("Notification not sent");
+      return;
+    }
+    $("push-state").textContent =
+      "Sent to " + data.sent + " of " + data.attempted + " device(s)" +
+      (data.failed && data.failed.length ? " (" + data.failed.length + " failed)" : "");
+    toast("Notification sent");
+  } catch (e) {
+    $("push-state").textContent = "Not sent: " + (e.message || e);
+    toast("Notification not sent");
+  }
 });
