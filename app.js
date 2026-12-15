@@ -210,6 +210,11 @@ function fillForms() {
   renderLiveState();
   $("telegramUrl").value = CFG.telegramUrl || "";
   $("whatsappUrl").value = CFG.whatsappUrl || "";
+  $("gate-maint").value = CFG.maintenance === true ? "true" : "false";
+  $("gate-minver").value = CFG.minVersion || "";
+  $("gate-maint-msg").value = CFG.maintenanceMessage || "";
+  $("gate-update-msg").value = CFG.updateMessage || "";
+  $("gate-update-url").value = CFG.updateUrl || "";
   $("demoWithdrawToasts").value = CFG.demoWithdrawToasts === false ? "false" : "true";
   $("demoWithdrawMinGap").value = CFG.demoWithdrawMinGap ?? 90;
   $("demoWithdrawMaxGap").value = CFG.demoWithdrawMaxGap ?? 180;
@@ -297,12 +302,29 @@ $("save-howto").addEventListener("click", () => saveConfig({
   howToSteps: $("howToSteps").value.split("\n").map((s) => s.trim()).filter(Boolean),
 }, "How to earn saved"));
 
+function cleanUrl(value) {
+  const v = (value || "").trim();
+  if (!v) return { ok: true, url: "" };
+  if (!/^https?:\/\//i.test(v)) return { ok: false, url: v };
+  try {
+    const u = new URL(v);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return { ok: false, url: v };
+    return { ok: true, url: u.href };
+  } catch (_) {
+    return { ok: false, url: v };
+  }
+}
+
 $("save-demo").addEventListener("click", () => {
+  const tg = cleanUrl($("telegramUrl").value);
+  const wa = cleanUrl($("whatsappUrl").value);
+  if (!tg.ok) { toast("Telegram link must start with https:// (or http://). Nothing saved."); return; }
+  if (!wa.ok) { toast("WhatsApp link must start with https:// (or http://). Nothing saved."); return; }
   const lo = Math.max(20, num($("demoWithdrawMinGap").value) || 90);
   const hi = Math.max(lo + 10, num($("demoWithdrawMaxGap").value) || 180);
   saveConfig({
-    telegramUrl: $("telegramUrl").value.trim(),
-    whatsappUrl: $("whatsappUrl").value.trim(),
+    telegramUrl: tg.url,
+    whatsappUrl: wa.url,
     demoWithdrawToasts: $("demoWithdrawToasts").value === "true",
     demoWithdrawMinGap: lo,
     demoWithdrawMaxGap: hi,
@@ -1026,4 +1048,23 @@ $("save-gateway").addEventListener("click", async () => {
   } catch (e) {
     toast("Save failed: " + (e.code || e.message));
   }
+});
+
+// ---------- app gate ----------
+$("save-gate").addEventListener("click", async () => {
+  const minVer = ($("gate-minver").value || "").trim();
+  if (minVer && !/^\d+(\.\d+){0,2}$/.test(minVer)) {
+    toast("Minimum version must look like 1.6.0");
+    return;
+  }
+  const updateUrl = cleanUrl($("gate-update-url").value);
+  if (!updateUrl.ok) { toast("Update link must start with https:// (or http://)."); return; }
+  await saveConfig({
+    maintenance: $("gate-maint").value === "true",
+    maintenanceMessage: ($("gate-maint-msg").value || "").trim(),
+    minVersion: minVer,
+    updateMessage: ($("gate-update-msg").value || "").trim(),
+    updateUrl: updateUrl.url,
+  }, "App gate saved");
+  $("gate-state").textContent = "Saved " + new Date().toLocaleTimeString();
 });

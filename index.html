@@ -311,6 +311,20 @@
       <div class="actions"><button class="btn primary" id="save-settings">Save changes</button></div>
     </section>
 
+
+      <div class="card">
+        <h3>App gate: maintenance and force update</h3>
+        <p class="muted tiny">Maintenance stops the app on open for everyone, whatever their account state. Force update blocks any build older than the minimum version; the button opens the download link and cannot be dismissed. Leave the minimum version empty to turn the update gate off.</p>
+        <div class="grid2">
+          <div><label>Maintenance mode</label><select id="gate-maint"><option value="false">Off</option><option value="true">On</option></select></div>
+          <div><label>Minimum allowed version</label><input id="gate-minver" placeholder="e.g. 1.6.0" /></div>
+        </div>
+        <div class="mt"><label>Maintenance message</label><input id="gate-maint-msg" placeholder="App par kaam chal raha hai. Thodi der baad phir kholna." /></div>
+        <div class="mt"><label>Update message</label><input id="gate-update-msg" placeholder="Naya version aa gaya hai. Update karke aage badho." /></div>
+        <div class="mt"><label>Update download link</label><input id="gate-update-url" type="url" placeholder="https://drive.google.com/..." /></div>
+        <div class="actions"><button class="btn primary" id="save-gate">Save app gate</button></div>
+        <div id="gate-state" class="muted tiny mt"></div>
+      </div>
     <section id="view-demo" class="view hidden">
       <div class="card">
         <h3>Official channels</h3>
