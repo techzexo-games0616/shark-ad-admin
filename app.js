@@ -525,6 +525,22 @@ document.querySelectorAll(".tab").forEach((t) => {
   });
 });
 
+// What the request actually asked to be paid to. Older rows were UPI only.
+function methodLabel(m) {
+  if (m === "bank") return "Bank transfer";
+  if (m === "code") return "Redeem code";
+  return "UPI";
+}
+
+function payoutDetail(w) {
+  if (w.method === "bank") {
+    const parts = [w.accountName, w.bankAccount, w.bankIfsc].filter(Boolean);
+    return parts.length ? parts.join(" · ") : (w.upiId || "-");
+  }
+  if (w.method === "code") return w.redeemCode || w.upiId || "-";
+  return w.upiId || "-";
+}
+
 function renderWd() {
   const body = $("wd-table").querySelector("tbody");
   const list = wdCache.filter((w) => wdFilter === "all" || w.status === "pending");
@@ -539,7 +555,7 @@ function renderWd() {
     tr.innerHTML = `
       <td>${textHtml(w.name || w.uid?.slice(0, 8) || "-")}</td>
       <td><b>${textHtml(money(w.amount))}</b></td>
-      <td class="muted">${textHtml(w.upiId || "-")}</td>
+      <td class="muted">${textHtml(methodLabel(w.method))}<div>${textHtml(payoutDetail(w))}</div></td>
       <td class="muted">${textHtml(when)}</td>
       <td><span class="pill ${["approved", "rejected", "pending"].includes(w.status) ? w.status : ""}">${textHtml(w.status)}</span></td>
       <td>${w.status === "pending"
