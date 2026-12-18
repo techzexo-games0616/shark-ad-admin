@@ -4,7 +4,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc,
-  collection, onSnapshot, query, orderBy, getDocs, increment, serverTimestamp, runTransaction,
+  collection, onSnapshot, query, orderBy, where, getDocs, increment, serverTimestamp, runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 // Public client config for the Shark Ad Firebase project. Safe to ship: it only
@@ -164,7 +164,7 @@ function show(view) {
   // open shows up without a page reload.
   if (view === "users") { renderUsers(); loadUsers(); }
   if (view === "withdrawals") { renderWd(); loadWd(); }
-  if (view === "overview") { renderOverview(); loadUsers(); loadWd(); }
+  if (view === "overview") { renderOverview(); loadUsers(); loadWd(); loadKycOrders(); }
   if (view === "referrals") loadReferrals();
   if (view === "faq") renderFaq();
   if (view === "announcements") loadAnnouncements();
@@ -413,6 +413,7 @@ async function loadUsers() {
   const snap = await getDocs(collection(db, "users"));
   usersCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   $("stat-users").textContent = usersCache.length;
+  renderStats();
   renderUsers();
 }
 
@@ -442,7 +443,8 @@ function renderUsers() {
       <td><button class="btn ${u.kycStatus === "verified" ? "no" : "ok"} sm">${u.kycStatus === "verified" ? "Unverify" : "Verify KYC"}</button>
         <button class="btn ghost sm" data-a="credit">Give money</button>
         <button class="btn ghost sm" data-a="freeze">${u.frozen ? "Unfreeze" : "Freeze"}</button>
-        <button class="btn ${u.banned ? "no" : "ghost"} sm" data-a="ban">${u.banned ? "Unban" : "Ban"}</button></td>`;
+        <button class="btn ${u.banned ? "no" : "ghost"} sm" data-a="ban">${u.banned ? "Unban" : "Ban"}</button>
+        <button class="btn ghost sm" data-a="del">Delete</button></td>`;
     tr.querySelector('[data-act="level"]').addEventListener("change", async (e) => {
       await updateDoc(doc(db, "users", u.id), { level: e.target.value });
       u.level = e.target.value;
@@ -463,6 +465,27 @@ function renderUsers() {
       await updateDoc(doc(db, "users", u.id), { totalEarned: increment(amount) });
       await loadUsers();
       toast("Credited " + money(amount));
+    });
+    tr.querySelector('[data-a="del"]').addEventListener("click", async () => {
+      const who = u.name || u.email || u.id;
+      if (!window.confirm("Delete " + who + "? This removes their account, their earnings records and their withdrawals. It cannot be undone.")) return;
+      const typed = window.prompt("Type DELETE to confirm removing " + who + ".", "");
+      if ((typed || "").trim().toUpperCase() !== "DELETE") { toast("Delete cancelled"); return; }
+      const base = (CFG.kycPayUrl || "").trim().replace(/\/+$/, "");
+      if (!base) { toast("Worker URL is not set (WatchPays tab)"); return; }
+      try {
+        const token = await getAuth().currentUser.getIdToken();
+        const res = await fetch(base + "/admin/delete-user", {
+          method: "POST",
+          headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+          body: JSON.stringify({ uid: u.id }),
+        });
+        const j = await res.json().catch(() => ({}));
+        if (j.ok) { toast("User deleted"); await loadUsers(); }
+        else toast("Delete failed: " + (j.error || res.status));
+      } catch (e) {
+        toast("Delete failed: " + (e.message || e));
+      }
     });
     tr.querySelector('[data-a="freeze"]').addEventListener("click", async () => {
       const next = !u.frozen;
@@ -490,6 +513,7 @@ async function loadWd() {
   wdCache.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
   $("stat-pending").textContent = wdCache.filter((w) => w.status === "pending").length;
   $("stat-paid").textContent = money(wdCache.filter((w) => w.status === "approved").reduce((s, w) => s + (w.amount || 0), 0));
+  renderStats();
   renderWd();
 }
 
@@ -906,6 +930,40 @@ $("live-off").addEventListener("click", async () => {
   renderLiveState();
 });
 
+// ---------- business numbers ----------
+let kycOrders = [];
+
+async function loadKycOrders() {
+  try {
+    const snap = await getDocs(query(collection(db, "gatewayOrders"), where("status", "==", "paid")));
+    kycOrders = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch (e) {
+    kycOrders = [];
+  }
+  renderStats();
+}
+
+function renderStats() {
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  const verified = usersCache.filter((u) => u.kycStatus === "verified").length;
+  const waiting = usersCache.filter((u) => u.kycRequest && (u.kycRequest.status || "pending") === "pending").length;
+  const rejected = usersCache.filter((u) => u.kycRequest && u.kycRequest.status === "rejected").length;
+  const fees = kycOrders.reduce((s, o) => s + Number(o.amount || o.paidAmount || 0), 0);
+  const earned = usersCache.reduce((s, u) => s + Number(u.totalEarned || 0), 0);
+  const payouts = wdCache.filter((w) => w.status === "approved").reduce((s, w) => s + Number(w.amount || 0), 0);
+  const pendingAmt = wdCache.filter((w) => w.status === "pending").reduce((s, w) => s + Number(w.amount || 0), 0);
+  const banned = usersCache.filter((u) => u.banned).length;
+  set("stat-kyc", verified);
+  set("stat-kyc-money", money(fees));
+  set("stat-kyc-paid", kycOrders.length);
+  set("stat-kyc-pending", waiting);
+  set("stat-earned", money(earned));
+  set("stat-net", money(fees - payouts));
+  set("stat-kyc-rejected", rejected);
+  set("stat-pending-amt", money(pendingAmt));
+  set("stat-banned", banned);
+}
+
 // ---------- KYC ----------
 function fillKycForm() {
   $("kycPrice").value = CFG.kycPrice ?? 0;
@@ -941,15 +999,38 @@ function renderKyc() {
       <td>${textHtml(k.age || "-")}</td>
       <td class="muted">${textHtml(k.phone || "-")}</td>
       <td class="muted">${textHtml(k.address || "-")}</td>
-      <td><span class="pill ${status === "approved" ? "verified" : "none"}">${textHtml(status)}</span></td>
-      <td><button class="btn ${status === "approved" ? "no" : "ok"} sm">${status === "approved" ? "Undo approval" : "Approve KYC"}</button></td>`;
-    tr.querySelector("button").addEventListener("click", async () => {
+      <td><span class="pill ${status === "approved" ? "verified" : "none"}">${textHtml(status)}</span>
+        ${k.paidOrder ? `<div class="muted tiny">paid ${textHtml(k.paidOrder)}</div>` : ""}
+        ${u.banned ? '<div class="muted tiny">banned</div>' : ""}</td>
+      <td>
+        <button class="btn ${status === "approved" ? "no" : "ok"} sm" data-a="approve">${status === "approved" ? "Undo approval" : "Approve KYC"}</button>
+        <button class="btn ghost sm" data-a="reject">Reject</button>
+        <button class="btn ${u.banned ? "no" : "ghost"} sm" data-a="ban">${u.banned ? "Unban" : "Ban"}</button>
+      </td>`;
+    tr.querySelector('[data-a="approve"]').addEventListener("click", async () => {
       const approving = status !== "approved";
       await updateDoc(doc(db, "users", u.id), {
         kycStatus: approving ? "verified" : "none",
         kycRequest: { ...k, status: approving ? "approved" : "pending", decidedAt: serverTimestamp() },
       });
       toast(approving ? "KYC approved" : "KYC approval removed");
+      loadKyc();
+    });
+    tr.querySelector('[data-a="reject"]').addEventListener("click", async () => {
+      const reason = window.prompt("Reason for rejecting " + (u.name || u.email || u.id) + " (shown in the panel only):", "");
+      if (reason === null) return;
+      await updateDoc(doc(db, "users", u.id), {
+        kycStatus: "none",
+        kycRequest: { ...k, status: "rejected", rejectReason: reason.trim(), decidedAt: serverTimestamp() },
+      });
+      toast("KYC rejected");
+      loadKyc();
+    });
+    tr.querySelector('[data-a="ban"]').addEventListener("click", async () => {
+      const next = !u.banned;
+      await updateDoc(doc(db, "users", u.id), { banned: next });
+      u.banned = next;
+      toast(next ? "User banned" : "User unbanned");
       loadKyc();
     });
     body.appendChild(tr);
