@@ -1165,6 +1165,7 @@ $("save-gate").addEventListener("click", async () => {
   }
   const updateUrl = cleanUrl($("gate-update-url").value);
   if (!updateUrl.ok) { toast("Update link must start with https:// (or http://)."); return; }
+  const previous = (CFG.minVersion || "").trim();
   await saveConfig({
     maintenance: $("gate-maint").value === "true",
     maintenanceMessage: ($("gate-maint-msg").value || "").trim(),
@@ -1173,6 +1174,35 @@ $("save-gate").addEventListener("click", async () => {
     updateUrl: updateUrl.url,
   }, "App gate saved");
   $("gate-state").textContent = "Saved " + new Date().toLocaleTimeString();
+
+  // A raised minimum version is the moment to tell everyone, and this is the one
+  // path that reaches a closed app: the Worker sends it through FCM, so the
+  // notice arrives on the phone even when Shark Ad is not running.
+  const notifyBox = $("gate-notify");
+  if (minVer && minVer !== previous && (!notifyBox || notifyBox.checked)) {
+    const base = (CFG.kycPayUrl || "").trim().replace(/\/+$/, "");
+    if (!base) {
+      $("gate-state").textContent += " · push skipped: Worker URL is not set";
+      return;
+    }
+    try {
+      const token = await getAuth().currentUser.getIdToken();
+      const res = await fetch(base + "/push", {
+        method: "POST",
+        headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+        body: JSON.stringify({
+          title: "New update available",
+          body: "Shark Ad needs an update. Open the app and tap Download update.",
+        }),
+      });
+      const j = await res.json().catch(() => ({}));
+      $("gate-state").textContent += j.ok
+        ? ` · update notice sent to ${j.sent ?? 0} device(s)`
+        : " · update notice failed: " + (j.error || res.status);
+    } catch (e) {
+      $("gate-state").textContent += " · update notice failed: " + (e.message || e);
+    }
+  }
 });
 
 // ---------- push ----------
