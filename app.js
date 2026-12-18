@@ -931,14 +931,23 @@ $("live-off").addEventListener("click", async () => {
 });
 
 // ---------- business numbers ----------
-let kycOrders = [];
+// KYC money comes from the Worker, which counts paid orders with its own
+// service account. The panel never reads payment orders itself, so no Firestore
+// rule has to open them to the browser.
+let kycStats = { paidCount: 0, feesCollected: 0, error: "" };
 
 async function loadKycOrders() {
+  const base = (CFG.kycPayUrl || "").trim().replace(/\/+$/, "");
+  if (!base || !getAuth().currentUser) { renderStats(); return; }
   try {
-    const snap = await getDocs(query(collection(db, "gatewayOrders"), where("status", "==", "paid")));
-    kycOrders = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const token = await getAuth().currentUser.getIdToken();
+    const res = await fetch(base + "/admin/stats", { headers: { authorization: "Bearer " + token } });
+    const j = await res.json();
+    kycStats = j.ok
+      ? { paidCount: Number(j.paidCount || 0), feesCollected: Number(j.feesCollected || 0), error: "" }
+      : { paidCount: 0, feesCollected: 0, error: j.error || String(res.status) };
   } catch (e) {
-    kycOrders = [];
+    kycStats = { paidCount: 0, feesCollected: 0, error: e.message || String(e) };
   }
   renderStats();
 }
@@ -948,14 +957,14 @@ function renderStats() {
   const verified = usersCache.filter((u) => u.kycStatus === "verified").length;
   const waiting = usersCache.filter((u) => u.kycRequest && (u.kycRequest.status || "pending") === "pending").length;
   const rejected = usersCache.filter((u) => u.kycRequest && u.kycRequest.status === "rejected").length;
-  const fees = kycOrders.reduce((s, o) => s + Number(o.amount || o.paidAmount || 0), 0);
+  const fees = kycStats.feesCollected;
   const earned = usersCache.reduce((s, u) => s + Number(u.totalEarned || 0), 0);
   const payouts = wdCache.filter((w) => w.status === "approved").reduce((s, w) => s + Number(w.amount || 0), 0);
   const pendingAmt = wdCache.filter((w) => w.status === "pending").reduce((s, w) => s + Number(w.amount || 0), 0);
   const banned = usersCache.filter((u) => u.banned).length;
   set("stat-kyc", verified);
   set("stat-kyc-money", money(fees));
-  set("stat-kyc-paid", kycOrders.length);
+  set("stat-kyc-paid", kycStats.paidCount);
   set("stat-kyc-pending", waiting);
   set("stat-earned", money(earned));
   set("stat-net", money(fees - payouts));
