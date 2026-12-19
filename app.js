@@ -1000,6 +1000,23 @@ $("save-kyc").addEventListener("click", () => saveConfig({
   kycVideoUrl: $("kycVideoUrl").value.trim(),
 }, "KYC settings saved"));
 
+function openSelfie(src, who) {
+  const back = document.createElement("div");
+  back.className = "selfie-back";
+  const box = document.createElement("div");
+  box.className = "selfie-box";
+  const img = document.createElement("img");
+  img.src = src;
+  const cap = document.createElement("div");
+  cap.className = "muted tiny";
+  cap.textContent = who + " - KYC selfie";
+  box.appendChild(img);
+  box.appendChild(cap);
+  back.appendChild(box);
+  back.addEventListener("click", () => back.remove());
+  document.body.appendChild(back);
+}
+
 async function loadKyc() {
   await loadUsers();
   renderKyc();
@@ -1012,15 +1029,21 @@ function renderKyc() {
     .sort((a, b) => (b.kycRequest?.submittedAt?.seconds || 0) - (a.kycRequest?.submittedAt?.seconds || 0));
   body.innerHTML = "";
   if (!list.length) {
-    body.innerHTML = '<tr><td colspan="6" class="empty">No KYC requests yet.</td></tr>';
+    body.innerHTML = '<tr><td colspan="7" class="empty">No KYC requests yet.</td></tr>';
     return;
   }
   list.forEach((u) => {
     const k = u.kycRequest || {};
     const status = k.status || "pending";
+    // The app sends the selfie as a small base64 JPEG inside the request, so the
+    // panel can show the face without any other service.
+    const selfie = typeof k.selfie === "string" && k.selfie.length > 200 ? k.selfie : "";
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${textHtml(u.name || k.name || "-")}<div class="muted tiny">${textHtml(u.email || "-")}</div></td>
+      <td>${selfie
+        ? `<img class="selfie" src="data:image/jpeg;base64,${selfie}" alt="KYC selfie" />`
+        : '<span class="muted tiny">none</span>'}</td>
       <td>${textHtml(k.age || "-")}</td>
       <td class="muted">${textHtml(k.phone || "-")}</td>
       <td class="muted">${textHtml(k.address || "-")}</td>
@@ -1041,6 +1064,8 @@ function renderKyc() {
       toast(approving ? "KYC approved" : "KYC approval removed");
       loadKyc();
     });
+    const shot = tr.querySelector("img.selfie");
+    if (shot) shot.addEventListener("click", () => openSelfie(shot.src, u.name || u.email || u.id));
     tr.querySelector('[data-a="reject"]').addEventListener("click", async () => {
       const reason = window.prompt("Reason for rejecting " + (u.name || u.email || u.id) + " (shown in the panel only):", "");
       if (reason === null) return;
