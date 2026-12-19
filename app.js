@@ -202,6 +202,7 @@ function fillForms() {
   $("bonus-medium").value = tb.medium ?? 15;
   $("bonus-large").value = tb.large ?? 20;
   $("howToVideoUrl").value = CFG.howToVideoUrl || "";
+  $("howToImageUrl").value = CFG.howToImageUrl || "";
   $("howToSteps").value = (CFG.howToSteps || []).join("\n");
   $("unityGameId").value = CFG.unityGameId || "";
   $("unityRewardedId").value = CFG.unityRewardedId || "";
@@ -299,6 +300,7 @@ $("save-rates").addEventListener("click", () => saveConfig({
 
 $("save-howto").addEventListener("click", () => saveConfig({
   howToVideoUrl: $("howToVideoUrl").value.trim(),
+  howToImageUrl: $("howToImageUrl").value.trim(),
   howToSteps: $("howToSteps").value.split("\n").map((s) => s.trim()).filter(Boolean),
 }, "How to earn saved"));
 
