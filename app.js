@@ -202,16 +202,23 @@ $("notif-list").addEventListener("click", (e) => {
   const match = decodeURIComponent(item.dataset.match || "");
   show(view);
   if (match) {
-    setTimeout(() => {
-      const table = view === "kyc" ? $("kyc-table") : view === "withdrawals" ? $("wd-table") : null;
-      if (!table) return;
-      const row = [...table.querySelectorAll("tbody tr")].find((r) => r.innerText.includes(match));
+    // The target view loads its data asynchronously, so keep looking for the row
+    // for a few seconds instead of assuming it is there on the first tick.
+    const tableId = view === "kyc" ? "kyc-table" : view === "withdrawals" ? "wd-table" : "";
+    let tries = 0;
+    const find = () => {
+      tries += 1;
+      const el = tableId ? $(tableId) : null;
+      const row = el ? [...el.querySelectorAll("tbody tr")].find((r) => r.innerText.includes(match)) : null;
       if (row) {
         row.classList.add("hl");
         row.scrollIntoView({ block: "center" });
         setTimeout(() => row.classList.remove("hl"), 6000);
+        return;
       }
-    }, 1200);
+      if (tries < 15) setTimeout(find, 400);
+    };
+    setTimeout(find, 400);
   }
 });
 
@@ -263,6 +270,7 @@ async function boot() {
   watchBanners();
   loadUsers();
   loadWd();
+  loadKycOrders();
 }
 
 function fillForms() {
