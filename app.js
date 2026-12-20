@@ -6,6 +6,7 @@ import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc,
   collection, onSnapshot, query, orderBy, where, getDocs, increment, serverTimestamp, runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { computeKycMoney, kycMoneyHtml, paidOrderFor, money as kycMoney, stamp as kycStamp } from "./kyc-stats.js";
 
 // Public client config for the Shark Ad Firebase project. Safe to ship: it only
 // identifies the project. All access is enforced by Firestore security rules.
@@ -169,7 +170,7 @@ function show(view) {
   if (view === "faq") renderFaq();
   if (view === "announcements") loadAnnouncements();
   if (view === "support") loadTickets();
-  if (view === "kyc") { fillKycForm(); loadKyc(); }
+  if (view === "kyc") { fillKycForm(); loadKyc(); loadKycOrders(); }
   if (view === "codes") loadCodes();
   if (view === "gateway") loadGateway();
 }
@@ -952,7 +953,7 @@ $("live-off").addEventListener("click", async () => {
 // KYC money comes from the Worker, which counts paid orders with its own
 // service account. The panel never reads payment orders itself, so no Firestore
 // rule has to open them to the browser.
-let kycStats = { paidCount: 0, feesCollected: 0, error: "" };
+let kycStats = { paidCount: 0, feesCollected: 0, orders: [], error: "" };
 
 async function loadKycOrders() {
   const base = (CFG.kycPayUrl || "").trim().replace(/\/+$/, "");
@@ -962,12 +963,38 @@ async function loadKycOrders() {
     const res = await fetch(base + "/admin/stats", { headers: { authorization: "Bearer " + token } });
     const j = await res.json();
     kycStats = j.ok
-      ? { paidCount: Number(j.paidCount || 0), feesCollected: Number(j.feesCollected || 0), error: "" }
-      : { paidCount: 0, feesCollected: 0, error: j.error || String(res.status) };
+      ? {
+          paidCount: Number(j.paidCount || 0),
+          feesCollected: Number(j.feesCollected || 0),
+          orders: Array.isArray(j.orders) ? j.orders : [],
+          error: "",
+        }
+      : { paidCount: 0, feesCollected: 0, orders: [], error: j.error || String(res.status) };
   } catch (e) {
-    kycStats = { paidCount: 0, feesCollected: 0, error: e.message || String(e) };
+    kycStats = { paidCount: 0, feesCollected: 0, orders: [], error: e.message || String(e) };
   }
   renderStats();
+  renderKycMoney();
+  if (document.getElementById("kyc-table")) renderKyc();
+}
+
+// The KYC dashboard. Every number comes from the paid order records plus the
+// KYC request on each account, so a paid fee can never hide inside a count.
+function renderKycMoney() {
+  const el = $("kyc-money");
+  if (!el) return;
+  if (kycStats.error) {
+    el.innerHTML = '<p class="muted tiny">Could not read the payment records: ' +
+      textHtml(kycStats.error) + ". The figures below are blank rather than guessed.</p>";
+    return;
+  }
+  const s = computeKycMoney(usersCache, kycStats.orders);
+  el.innerHTML = kycMoneyHtml(
+    s,
+    "Source: WatchPays orders (gatewayOrders) confirmed paid by the Worker callback, " +
+    "matched to users by uid. Unmatched means a KYC request carries a paid order number " +
+    "that has no paid record behind it, or a paid record has no user account.",
+  );
 }
 
 function renderStats() {
@@ -1040,6 +1067,15 @@ function renderKyc() {
     // The app sends the selfie as a small base64 JPEG inside the request, so the
     // panel can show the face without any other service.
     const selfie = typeof k.selfie === "string" && k.selfie.length > 200 ? k.selfie : "";
+    // What this user actually paid, from the paid order record, never from the
+    // configured price. A request that names an order with no record behind it
+    // says so instead of showing a number.
+    const paidOrder = paidOrderFor(kycStats.orders, u.id);
+    const feeCell = paidOrder
+      ? `${textHtml(kycMoney(paidOrder.paidAmount != null ? paidOrder.paidAmount : paidOrder.amount))}<div class="muted tiny">${textHtml(kycStamp(paidOrder.paidAt))}</div>`
+      : k.paidOrder
+        ? '<span class="muted tiny">unmatched</span>'
+        : '<span class="muted tiny">-</span>';
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${textHtml(u.name || k.name || "-")}<div class="muted tiny">${textHtml(u.email || "-")}</div></td>
@@ -1049,6 +1085,7 @@ function renderKyc() {
       <td>${textHtml(k.age || "-")}</td>
       <td class="muted">${textHtml(k.phone || "-")}</td>
       <td class="muted">${textHtml(k.address || "-")}</td>
+      <td>${feeCell}</td>
       <td><span class="pill ${status === "approved" ? "verified" : "none"}">${textHtml(status)}</span>
         ${k.paidOrder ? `<div class="muted tiny">paid ${textHtml(k.paidOrder)}</div>` : ""}
         ${u.banned ? '<div class="muted tiny">banned</div>' : ""}</td>

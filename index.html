@@ -154,6 +154,11 @@
 
     <section id="view-kyc" class="view hidden">
       <div class="card">
+        <h3>KYC money</h3>
+        <p class="muted tiny">Counted from the paid WatchPays order records the Worker holds, matched to the KYC request on each account. No figure here is worked out from the price times a count.</p>
+        <div id="kyc-money"><p class="muted tiny">Loading payments...</p></div>
+      </div>
+      <div class="card">
         <h3>KYC price</h3>
         <p class="muted tiny">The app reads this on the KYC screen. Payment is not connected yet, so nothing is charged; the number is what the app shows.</p>
         <div class="grid2">
@@ -165,7 +170,7 @@
       <div class="card">
         <h3>KYC requests</h3>
         <p class="muted tiny">A user fills the KYC form and submits it from the app. Only this panel can mark an account verified, and a verified account is the only one that can start a withdrawal.</p>
-        <div class="table-wrap"><table id="kyc-table"><thead><tr><th>User</th><th>Selfie</th><th>Age</th><th>Phone</th><th>Address</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="table-wrap"><table id="kyc-table"><thead><tr><th>User</th><th>Selfie</th><th>Age</th><th>Phone</th><th>Address</th><th>Fee paid</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
       </div>
     </section>
 
