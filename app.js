@@ -6,7 +6,7 @@ import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc,
   collection, onSnapshot, query, orderBy, where, getDocs, increment, serverTimestamp, runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
-import { computeKycMoney, kycMoneyHtml, paidOrderFor, money as kycMoney, stamp as kycStamp } from "./kyc-stats.js";
+import { computeKycMoney, kycMoneyHtml, paidOrderFor, rs as kycMoney, stamp as kycStamp } from "./kyc-stats.js";
 
 // Public client config for the Shark Ad Firebase project. Safe to ship: it only
 // identifies the project. All access is enforced by Firestore security rules.
