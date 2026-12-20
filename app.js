@@ -7,6 +7,7 @@ import {
   collection, onSnapshot, query, orderBy, where, getDocs, increment, serverTimestamp, runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { computeKycMoney, kycMoneyHtml, paidOrderFor, rs as kycMoney, stamp as kycStamp } from "./kyc-stats.js";
+import { collectEvents, feedHtml, unreadCount, markSeen } from "./notifications.js";
 
 // Public client config for the Shark Ad Firebase project. Safe to ship: it only
 // identifies the project. All access is enforced by Firestore security rules.
@@ -145,6 +146,80 @@ onAuthStateChanged(auth, async (user) => {
   if (!isUnlocked()) { showGate(""); return; }
   openPanel(user);
 });
+
+// ---------- notifications ----------
+// Every item is a real record (a KYC request, a paid order, a withdrawal), so
+// the feed cannot announce something that did not happen. Unread is "newer than
+// the last time this browser opened the feed".
+let notifEvents = [];
+
+function refreshNotifications() {
+  notifEvents = collectEvents(usersCache, wdCache, kycStats.orders);
+  const badge = $("bell-count");
+  if (badge) {
+    const n = unreadCount(notifEvents);
+    badge.textContent = n > 99 ? "99+" : String(n);
+    badge.classList.toggle("hidden", n === 0);
+  }
+  const feed = $("notif-feed");
+  const list = $("notif-list");
+  if (feed && list && !feed.classList.contains("hidden")) {
+    list.innerHTML = feedHtml(notifEvents);
+    $("notif-sub").textContent = notifEvents.length ? notifEvents.length + " events" : "";
+  }
+}
+
+$("bell").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const feed = $("notif-feed");
+  const opening = feed.classList.contains("hidden");
+  if (opening) {
+    $("notif-list").innerHTML = feedHtml(notifEvents);
+    $("notif-sub").textContent = notifEvents.length ? notifEvents.length + " events" : "";
+    feed.classList.remove("hidden");
+    markSeen(notifEvents);
+  } else {
+    feed.classList.add("hidden");
+  }
+});
+
+document.addEventListener("click", (e) => {
+  const feed = $("notif-feed");
+  if (feed && !feed.classList.contains("hidden") && !e.target.closest(".bell-wrap")) feed.classList.add("hidden");
+});
+
+$("notif-list").addEventListener("click", (e) => {
+  const item = e.target.closest(".notif");
+  if (!item) return;
+  $("notif-feed").classList.add("hidden");
+  markSeen(notifEvents);
+  refreshNotifications();
+  const view = item.dataset.view || "overview";
+  const match = decodeURIComponent(item.dataset.match || "");
+  show(view);
+  if (match) {
+    setTimeout(() => {
+      const table = view === "kyc" ? $("kyc-table") : view === "withdrawals" ? $("wd-table") : null;
+      if (!table) return;
+      const row = [...table.querySelectorAll("tbody tr")].find((r) => r.innerText.includes(match));
+      if (row) {
+        row.classList.add("hl");
+        row.scrollIntoView({ block: "center" });
+        setTimeout(() => row.classList.remove("hl"), 6000);
+      }
+    }, 1200);
+  }
+});
+
+// Keep the bell fresh while the panel is open: a new KYC or withdrawal shows up
+// without a reload.
+setInterval(() => {
+  if (!$("app").classList.contains("hidden")) {
+    loadUsers();
+    loadWd();
+    loadKycOrders();
+  }
+}, 60000);
 
 // ---------- navigation ----------
 const titles = {
@@ -578,6 +653,7 @@ function renderWd() {
     body.appendChild(tr);
   });
 }
+  refreshNotifications();
 
 async function decide(w, status, reference) {
   try {
@@ -1014,6 +1090,7 @@ function renderStats() {
   set("stat-earned", money(earned));
   set("stat-net", money(fees - payouts));
   set("stat-kyc-rejected", rejected);
+  refreshNotifications();
   set("stat-pending-amt", money(pendingAmt));
   set("stat-banned", banned);
 }

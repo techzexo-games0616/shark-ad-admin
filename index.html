@@ -61,7 +61,19 @@
   <main class="content">
     <header class="topbar">
       <h2 id="view-title">Overview</h2>
-      <span id="save-state" class="tiny"></span>
+      <div class="topbar-right">
+        <span id="save-state" class="tiny"></span>
+        <div class="bell-wrap">
+          <button id="bell" class="bell" aria-label="Notifications">
+            <span class="bell-ic">🔔</span>
+            <span id="bell-count" class="bell-count hidden">0</span>
+          </button>
+          <div id="notif-feed" class="notif-feed hidden">
+            <div class="notif-head"><strong>Notifications</strong><span class="muted tiny" id="notif-sub"></span></div>
+            <div id="notif-list"></div>
+          </div>
+        </div>
+      </div>
     </header>
 
     <section id="view-overview" class="view">
@@ -160,7 +172,7 @@
       </div>
       <div class="card">
         <h3>KYC price</h3>
-        <p class="muted tiny">The app reads this on the KYC screen. Payment is not connected yet, so nothing is charged; the number is what the app shows.</p>
+        <p class="muted tiny">The app reads this on the KYC screen, and this is the amount WatchPays charges. A paid order is confirmed by the payment callback, never by the app.</p>
         <div class="grid2">
           <div><label>KYC price (Rs)</label><input id="kycPrice" type="number" min="0" step="1" /></div>
           <div><label>KYC video URL</label><input id="kycVideoUrl" type="url" placeholder="https://youtu.be/..." /></div>
