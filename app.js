@@ -1194,14 +1194,76 @@ async function loadKyc() {
   renderKyc();
 }
 
+const KYC_UNPAID_HIDE_MS = 24 * 3600 * 1000;
+
+function kycSubmittedMs(u) {
+  const v = u.kycRequest?.submittedAt;
+  if (!v) return 0;
+  if (typeof v === "number") return v < 1e12 ? v * 1000 : v;
+  if (typeof v === "string") return Date.parse(v) || 0;
+  if (typeof v.seconds === "number") return v.seconds * 1000;
+  return 0;
+}
+
+/** A user belongs in the review queue only when a paid order backs them. */
+function kycIsPaid(u) {
+  if (paidOrderFor(kycStats.orders, u.id)) return true;
+  return Boolean(u.kycRequest && u.kycRequest.paidOrder);
+}
+
+function renderKycUnpaid() {
+  const body = $("kyc-unpaid-table") ? $("kyc-unpaid-table").querySelector("tbody") : null;
+  if (!body) return;
+  const now = Date.now();
+  const all = usersCache.filter((u) => u.kycRequest && typeof u.kycRequest === "object" && !kycIsPaid(u));
+  const fresh = all
+    .filter((u) => {
+      const at = kycSubmittedMs(u);
+      return at && now - at < KYC_UNPAID_HIDE_MS;
+    })
+    .sort((a, b) => kycSubmittedMs(b) - kycSubmittedMs(a));
+  const expired = all.filter((u) => {
+    const at = kycSubmittedMs(u);
+    return at && now - at >= KYC_UNPAID_HIDE_MS;
+  }).length;
+  $("kyc-unpaid-count").textContent = fresh.length
+    ? fresh.length + " waiting" + (expired ? " · " + expired + " hidden after 24h" : "")
+    : (expired ? "none · " + expired + " hidden after 24h" : "none");
+  if (!fresh.length) {
+    body.innerHTML = '<tr><td colspan="5" class="empty">No unpaid submissions.</td></tr>';
+    return;
+  }
+  body.innerHTML = "";
+  for (const u of fresh) {
+    const k = u.kycRequest || {};
+    const at = kycSubmittedMs(u);
+    const left = Math.max(0, KYC_UNPAID_HIDE_MS - (now - at));
+    const h = Math.floor(left / 3600000);
+    const m = Math.floor((left % 3600000) / 60000);
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${textHtml(u.name || k.name || "-")}<div class="muted tiny">${textHtml(u.email || "-")}</div></td>
+      <td class="muted">${textHtml(k.phone || "-")}</td>
+      <td class="muted">${textHtml(k.address || "-")}</td>
+      <td class="muted">${textHtml(kycStamp(new Date(at).toISOString()))}</td>
+      <td class="muted">${h > 0 ? h + "h " + m + "m" : m + "m"}</td>`;
+    body.appendChild(tr);
+  }
+}
+
 function renderKyc() {
   const body = $("kyc-table").querySelector("tbody");
   const list = usersCache
     .filter((u) => u.kycRequest && typeof u.kycRequest === "object")
+    .filter(kycIsPaid)
     .sort((a, b) => (b.kycRequest?.submittedAt?.seconds || 0) - (a.kycRequest?.submittedAt?.seconds || 0));
+  if ($("kyc-queue-count")) {
+    $("kyc-queue-count").textContent = list.length ? list.length + " paid, to review" : "none paid yet";
+  }
+  renderKycUnpaid();
   body.innerHTML = "";
   if (!list.length) {
-    body.innerHTML = '<tr><td colspan="7" class="empty">No KYC requests yet.</td></tr>';
+    body.innerHTML = '<tr><td colspan="7" class="empty">No paid KYC requests yet.</td></tr>';
     return;
   }
   list.forEach((u) => {
