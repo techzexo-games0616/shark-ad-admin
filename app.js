@@ -207,28 +207,14 @@ $("notif-list").addEventListener("click", (e) => {
   if (match) {
     // The target view loads its data asynchronously, so keep looking for the row
     // for a few seconds instead of assuming it is there on the first tick.
-    // A KYC notification can point at a paid row (the queue) or an unpaid one,
-    // so both tables are searched.
-    const tables = view === "kyc" ? ["kyc-table", "kyc-unpaid-table"] : view === "withdrawals" ? ["wd-table"] : [];
+    highlightMatch = match;
     let tries = 0;
     const find = () => {
       tries += 1;
-      let row = null;
-      for (const id of tables) {
-        const el = $(id);
-        if (!el) continue;
-        row = [...el.querySelectorAll("tbody tr")].find((r) => r.innerText.includes(match));
-        if (row) break;
-      }
-      if (row) {
-        row.classList.add("hl");
-        row.scrollIntoView({ block: "center" });
-        setTimeout(() => row.classList.remove("hl"), 6000);
-        return;
-      }
+      if (applyHighlight()) return;
       if (tries < 15) setTimeout(find, 400);
     };
-    setTimeout(find, 400);
+    setTimeout(find, 300);
   }
 });
 
@@ -1218,6 +1204,27 @@ function kycIsPaid(u) {
   return Boolean(u.kycRequest && u.kycRequest.paidOrder);
 }
 
+// A row that a notification pointed at stays highlighted across the async
+// re-renders that follow, instead of losing the class to the next render.
+let highlightMatch = "";
+
+function applyHighlight() {
+  if (!highlightMatch) return false;
+  let row = null;
+  for (const id of ["kyc-table", "kyc-unpaid-table", "wd-table"]) {
+    const el = $(id);
+    if (!el) continue;
+    row = [...el.querySelectorAll("tbody tr")].find((r) => r.innerText.includes(highlightMatch));
+    if (row) break;
+  }
+  if (!row) return false;
+  row.classList.add("hl");
+  row.scrollIntoView({ block: "center" });
+  setTimeout(() => row.classList.remove("hl"), 6000);
+  highlightMatch = "";
+  return true;
+}
+
 function renderKycUnpaid() {
   const body = $("kyc-unpaid-table") ? $("kyc-unpaid-table").querySelector("tbody") : null;
   if (!body) return;
@@ -1256,6 +1263,7 @@ function renderKycUnpaid() {
       <td class="muted">${h > 0 ? h + "h " + m + "m" : m + "m"}</td>`;
     body.appendChild(tr);
   }
+  applyHighlight();
 }
 
 function renderKyc() {
