@@ -154,6 +154,9 @@ onAuthStateChanged(auth, async (user) => {
 let notifEvents = [];
 
 function refreshNotifications() {
+  // A notification must never be able to break the panel: everything here is
+  // wrapped, and a failure leaves the bell at its last good state.
+  try {
   notifEvents = collectEvents(usersCache, wdCache, kycStats.orders);
   const badge = $("bell-count");
   if (badge) {
@@ -167,6 +170,7 @@ function refreshNotifications() {
     list.innerHTML = feedHtml(notifEvents);
     $("notif-sub").textContent = notifEvents.length ? notifEvents.length + " events" : "";
   }
+  } catch (e) { console.error("notifications failed", e); }
 }
 
 $("bell").addEventListener("click", (e) => {
@@ -652,8 +656,8 @@ function renderWd() {
     tr.querySelector('[data-a="reject"]')?.addEventListener("click", () => decide(w, "rejected"));
     body.appendChild(tr);
   });
-}
   refreshNotifications();
+}
 
 async function decide(w, status, reference) {
   try {
