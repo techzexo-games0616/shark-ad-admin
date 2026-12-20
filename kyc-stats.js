@@ -185,7 +185,7 @@ export function kycMoneyHtml(s, sourceNote) {
       ${chip("Paid, not reviewed", s.paidUnreviewed, "pending")}
       ${chip("Unpaid submissions", s.unpaid, "none")}
       ${chip("Unpaid expired (hidden)", s.unpaidExpired, "none")}
-      ${chip("Unmatched payments", s.unmatched, s.unmatched ? "rejected" : "none")}
+      ${chip("Payment started, not paid", s.unmatched, s.unmatched ? "pending" : "none")}
     </div>
     <p class="muted tiny">${sourceNote}</p>`;
 }

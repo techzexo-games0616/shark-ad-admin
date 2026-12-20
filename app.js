@@ -1198,10 +1198,17 @@ function kycSubmittedMs(u) {
   return 0;
 }
 
-/** A user belongs in the review queue only when a paid order backs them. */
+/** A user belongs in the review queue only when a CONFIRMED paid order backs them.
+ *  A request that merely carries an order number is not paid: the user may have
+ *  opened the payment page and walked away. That case is its own state. */
 function kycIsPaid(u) {
-  if (paidOrderFor(kycStats.orders, u.id)) return true;
-  return Boolean(u.kycRequest && u.kycRequest.paidOrder);
+  return Boolean(paidOrderFor(kycStats.orders, u.id));
+}
+
+/** Opened a payment but no confirmed paid record behind it. */
+function kycHasPendingOrder(u) {
+  const k = u.kycRequest;
+  return Boolean(k && typeof k === "object" && k.paidOrder && !kycIsPaid(u));
 }
 
 // A row that a notification pointed at stays highlighted across the async
@@ -1253,7 +1260,7 @@ function renderKycUnpaid() {
     ? fresh.length + " waiting" + (expired ? " · " + expired + " hidden after 24h" : "")
     : (expired ? "none · " + expired + " hidden after 24h" : "none");
   if (!fresh.length) {
-    body.innerHTML = '<tr><td colspan="5" class="empty">No unpaid submissions.</td></tr>';
+    body.innerHTML = '<tr><td colspan="6" class="empty">No unpaid submissions.</td></tr>';
     return;
   }
   body.innerHTML = "";
@@ -1264,10 +1271,14 @@ function renderKycUnpaid() {
     const h = Math.floor(left / 3600000);
     const m = Math.floor((left % 3600000) / 60000);
     const tr = document.createElement("tr");
+    const payState = kycHasPendingOrder(u)
+      ? '<span class="pill pending">payment started, not paid</span>'
+      : '<span class="muted tiny">no payment</span>';
     tr.innerHTML = `
       <td>${textHtml(u.name || k.name || "-")}<div class="muted tiny">${textHtml(u.email || "-")}</div></td>
       <td class="muted">${textHtml(k.phone || "-")}</td>
       <td class="muted">${textHtml(k.address || "-")}</td>
+      <td>${payState}</td>
       <td class="muted">${textHtml(kycStamp(new Date(at).toISOString()))}</td>
       <td class="muted">${h > 0 ? h + "h " + m + "m" : m + "m"}</td>`;
     body.appendChild(tr);
