@@ -207,12 +207,19 @@ $("notif-list").addEventListener("click", (e) => {
   if (match) {
     // The target view loads its data asynchronously, so keep looking for the row
     // for a few seconds instead of assuming it is there on the first tick.
-    const tableId = view === "kyc" ? "kyc-table" : view === "withdrawals" ? "wd-table" : "";
+    // A KYC notification can point at a paid row (the queue) or an unpaid one,
+    // so both tables are searched.
+    const tables = view === "kyc" ? ["kyc-table", "kyc-unpaid-table"] : view === "withdrawals" ? ["wd-table"] : [];
     let tries = 0;
     const find = () => {
       tries += 1;
-      const el = tableId ? $(tableId) : null;
-      const row = el ? [...el.querySelectorAll("tbody tr")].find((r) => r.innerText.includes(match)) : null;
+      let row = null;
+      for (const id of tables) {
+        const el = $(id);
+        if (!el) continue;
+        row = [...el.querySelectorAll("tbody tr")].find((r) => r.innerText.includes(match));
+        if (row) break;
+      }
       if (row) {
         row.classList.add("hl");
         row.scrollIntoView({ block: "center" });
