@@ -232,6 +232,57 @@ setInterval(() => {
   }
 }, 60000);
 
+// ---------- phone alerts (web push) ----------
+// The panel subscribes this browser once, and the Worker pushes to it from a
+// cron, so an alert arrives with the panel closed. The private VAPID key stays
+// in a Worker secret; only the public key is here.
+const VAPID_PUBLIC = "BE_SOkVk_Pa1eIPH9W5itWiPDn-yl4QzXjxzL8JgEqbO9dT15OsxWqtrhpL5vQ-oZwDUgPGoasztOcQ_SRjIsnk";
+
+function urlB64ToBytes(base64) {
+  const pad = "=".repeat((4 - (base64.length % 4)) % 4);
+  const raw = atob((base64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+}
+
+async function enableAlerts() {
+  const btn = $("alerts-btn");
+  const say = (t) => { if (btn) btn.textContent = t; };
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    say("Alerts need Chrome");
+    toast("This browser cannot take phone alerts. Open the panel in Chrome on the phone.");
+    return;
+  }
+  try {
+    say("Asking...");
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { say("Alerts blocked"); toast("Notifications are blocked for this site in Chrome settings."); return; }
+    const reg = await navigator.serviceWorker.register("./sw.js");
+    await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlB64ToBytes(VAPID_PUBLIC),
+      });
+    }
+    const base = (CFG.kycPayUrl || "").trim().replace(/\/+$/, "");
+    const token = await getAuth().currentUser.getIdToken();
+    const res = await fetch(base + "/admin/push-subscribe", {
+      method: "POST",
+      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body: JSON.stringify({ subscription: sub.toJSON() }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (j.ok) { say("Alerts on"); toast("Phone alerts are on" + (j.test && String(j.test).startsWith("2") ? " - a test notification was sent." : ".")); }
+    else { say("Alerts failed"); toast("Could not save the subscription: " + (j.error || res.status)); }
+  } catch (e) {
+    say("Alerts failed");
+    toast("Alerts failed: " + (e.message || e));
+  }
+}
+
+$("alerts-btn").addEventListener("click", enableAlerts);
+
 // ---------- navigation ----------
 const titles = {
   overview: "Overview", rates: "Rates & limits", banners: "Banners", howto: "How to earn",
