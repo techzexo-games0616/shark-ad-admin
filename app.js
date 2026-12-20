@@ -65,6 +65,9 @@ function openPanel(user) {
   $("app").classList.remove("hidden");
   $("who").textContent = user.email || "";
   boot();
+  // Fees can only be read with a signed-in admin token, so this waits until the
+  // session is actually there - on boot alone the call would run before auth.
+  loadKycOrders();
 }
 
 function showGate(message) {

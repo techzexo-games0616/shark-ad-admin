@@ -30,6 +30,14 @@ const amountOf = (o) => {
  * @param orders paid gatewayOrders from the Worker: {orderNo, uid, amount, paidAmount, paidAt, status}
  * @param now    Date used to decide "today" and "this month" (defaults to now)
  */
+function tsMs(v) {
+  if (v == null) return 0;
+  if (typeof v === "number") return v < 1e12 ? v * 1000 : v;
+  if (typeof v === "string") return Date.parse(v) || 0;
+  if (typeof v === "object" && typeof v.seconds === "number") return v.seconds * 1000;
+  return 0;
+}
+
 export function computeKycMoney(users, orders, now = new Date()) {
   const list = Array.isArray(users) ? users : [];
   const paid = (Array.isArray(orders) ? orders : []).filter(
@@ -82,6 +90,24 @@ export function computeKycMoney(users, orders, now = new Date()) {
     }
   }
 
+  // Only a paid submission belongs in the verification queue. An unpaid one is
+  // kept apart and hides itself after 24 hours; nothing is deleted, and a paid
+  // order always keeps its user in the queue even if the form was never filled.
+  const DAY = 24 * 3600 * 1000;
+  const nowMs = now.getTime();
+  let unpaid = 0;
+  let unpaidExpired = 0;
+  for (const u of list) {
+    if (byUid.get(u.id)) continue; // paid: queue, never hidden
+    const k = u.kycRequest && typeof u.kycRequest === "object" ? u.kycRequest : null;
+    if (!k) continue;
+    if (k.paidOrder) continue; // names an order: handled as unmatched above
+    const at = tsMs(k.submittedAt);
+    if (!at) continue;
+    if (nowMs - at >= DAY) unpaidExpired += 1;
+    else unpaid += 1;
+  }
+
   const knownUids = new Set(list.map((u) => u.id));
   const ordersWithoutUser = paid.filter((o) => o.uid && !knownUids.has(o.uid)).length;
 
@@ -97,6 +123,8 @@ export function computeKycMoney(users, orders, now = new Date()) {
     rejected,
     paidUnreviewed,
     unmatched: unmatched + ordersWithoutUser,
+    unpaid,
+    unpaidExpired,
     today,
     month,
     todayLabel: prettyDay(today),
@@ -155,6 +183,8 @@ export function kycMoneyHtml(s, sourceNote) {
       ${chip("Approved", s.approved, "approved")}
       ${chip("Rejected", s.rejected, "rejected")}
       ${chip("Paid, not reviewed", s.paidUnreviewed, "pending")}
+      ${chip("Unpaid submissions", s.unpaid, "none")}
+      ${chip("Unpaid expired (hidden)", s.unpaidExpired, "none")}
       ${chip("Unmatched payments", s.unmatched, s.unmatched ? "rejected" : "none")}
     </div>
     <p class="muted tiny">${sourceNote}</p>`;

@@ -181,9 +181,14 @@
         <div class="actions"><button class="btn primary" id="save-kyc">Save KYC settings</button></div>
       </div>
       <div class="card">
-        <h3>KYC requests</h3>
-        <p class="muted tiny">A user fills the KYC form and submits it from the app. Only this panel can mark an account verified, and a verified account is the only one that can start a withdrawal.</p>
+        <h3>KYC requests <span id="kyc-queue-count" class="muted tiny"></span></h3>
+        <p class="muted tiny">Only paid submissions are reviewed here. A user fills the form in the app and pays the fee; the payment is confirmed by the WatchPays callback. An unpaid form never reaches this queue, and a payment record never leaves it.</p>
         <div class="table-wrap"><table id="kyc-table"><thead><tr><th>User</th><th>Selfie</th><th>Age</th><th>Phone</th><th>Address</th><th>Fee paid</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card">
+        <h3>Unpaid submissions <span id="kyc-unpaid-count" class="muted tiny"></span></h3>
+        <p class="muted tiny">Filled the form but no payment record. Kept apart from the queue and hidden automatically 24 hours after submission. Nothing is deleted.</p>
+        <div class="table-wrap"><table id="kyc-unpaid-table"><thead><tr><th>User</th><th>Phone</th><th>Address</th><th>Submitted</th><th>Hides in</th></tr></thead><tbody></tbody></table></div>
       </div>
     </section>
 
