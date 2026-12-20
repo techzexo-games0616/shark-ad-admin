@@ -75,7 +75,10 @@ export function computeKycMoney(users, orders, now = new Date()) {
       const status = k.status || "pending";
       if (status === "approved") approved += 1;
       else if (status === "rejected") rejected += 1;
-      else waiting += 1;
+      // "Waiting" is the review queue: only a submission with a confirmed
+      // payment can be waiting for a decision. Unpaid forms are counted on
+      // their own line, so the two never double-count the same person.
+      else if (byUid.get(u.id)) waiting += 1;
     }
     const order = byUid.get(u.id);
     if (order) {
@@ -179,7 +182,7 @@ export function kycMoneyHtml(s, sourceNote) {
       ${tile("Today", rs(s.todayFees), `${s.todayCount} paid on ${s.todayLabel || s.today}`)}
     </div>
     <div class="kychips">
-      ${chip("Submitted, waiting", s.waiting, "pending")}
+      ${chip("Paid, waiting decision", s.waiting, "pending")}
       ${chip("Approved", s.approved, "approved")}
       ${chip("Rejected", s.rejected, "rejected")}
       ${chip("Paid, not reviewed", s.paidUnreviewed, "pending")}
