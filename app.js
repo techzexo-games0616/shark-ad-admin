@@ -1220,8 +1220,17 @@ function applyHighlight() {
   if (!row) return false;
   row.classList.add("hl");
   row.scrollIntoView({ block: "center" });
-  setTimeout(() => row.classList.remove("hl"), 6000);
-  highlightMatch = "";
+  // The target row is often re-rendered a moment later by the view's own data
+  // load, so the match is kept for a few seconds and re-applied on every render
+  // instead of being used up on the first one.
+  if (!applyHighlight.armed) {
+    applyHighlight.armed = true;
+    setTimeout(() => {
+      highlightMatch = "";
+      applyHighlight.armed = false;
+      document.querySelectorAll("tr.hl").forEach((r) => r.classList.remove("hl"));
+    }, 8000);
+  }
   return true;
 }
 
@@ -1344,6 +1353,7 @@ function renderKyc() {
     });
     body.appendChild(tr);
   });
+  applyHighlight();
 }
 
 // ---------- codes ----------
