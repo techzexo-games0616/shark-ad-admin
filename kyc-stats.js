@@ -124,7 +124,7 @@ export function prettyDay(ymd) {
   return `${Number(ymd.slice(8, 10))} ${MONTHS[Number(ymd.slice(5, 7)) - 1]} ${ymd.slice(0, 4)}`;
 }
 
-const rs = (v) => "Rs " + (Number(v) || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+export const rs = (v) => "Rs " + (Number(v) || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 
 export function stamp(value) {
   const day = istDay(value);
