@@ -304,6 +304,7 @@ function show(view) {
   if (view === "announcements") loadAnnouncements();
   if (view === "support") loadTickets();
   if (view === "kyc") { fillKycForm(); loadKyc(); loadKycOrders(); }
+  if (view === "kycpay") { renderKycPayments(); loadKycOrders(); }
   if (view === "codes") loadCodes();
   if (view === "gateway") loadGateway();
 }
@@ -1111,10 +1112,57 @@ async function loadKycOrders() {
   renderStats();
   renderKycMoney();
   if (document.getElementById("kyc-table")) renderKyc();
+  if (document.getElementById("kycpay-table")) renderKycPayments();
 }
 
 // The KYC dashboard. Every number comes from the paid order records plus the
 // KYC request on each account, so a paid fee can never hide inside a count.
+// Every confirmed KYC payment, straight from the payment records. A row keeps
+// the name and email stamped on it when the account was deleted, so removing a
+// user never blanks a payment or shrinks the total.
+function renderKycPayments() {
+  const table = document.getElementById("kycpay-table");
+  if (!table) return;
+  const body = table.querySelector("tbody");
+  const orders = Array.isArray(kycStats.orders) ? kycStats.orders.slice() : [];
+  const byUid = new Map();
+  for (const u of usersCache) byUid.set(u.id, u);
+  orders.sort((a, b) => (Date.parse(b.paidAt || 0) || 0) - (Date.parse(a.paidAt || 0) || 0));
+  const count = document.getElementById("kycpay-count");
+  if (count) count.textContent = orders.length ? orders.length + " payments" : "";
+  const total = orders.reduce((s, o) => s + (Number(o.paidAmount != null ? o.paidAmount : o.amount) || 0), 0);
+  const summary = document.getElementById("kycpay-summary");
+  if (summary) {
+    summary.innerHTML = `
+      <div class="grid3">
+        <div class="card stat"><div class="tiny">Payments</div><div class="big">${orders.length}</div><div class="muted tiny">confirmed by WatchPays</div></div>
+        <div class="card stat"><div class="tiny">Total collected</div><div class="big">${kycMoney(total)}</div><div class="muted tiny">never decreases</div></div>
+        <div class="card stat"><div class="tiny">Users deleted</div><div class="big">${orders.filter((o) => o.userDeleted).length}</div><div class="muted tiny">payments kept</div></div>
+      </div>`;
+  }
+  body.innerHTML = "";
+  if (!orders.length) {
+    body.innerHTML = '<tr><td colspan="6" class="empty">No confirmed KYC payments yet.</td></tr>';
+    return;
+  }
+  for (const o of orders) {
+    const u = byUid.get(o.uid);
+    const who = (u && (u.name || u.email)) || o.userName || o.userEmail || (o.uid ? o.uid.slice(0, 8) + "..." : "-");
+    const mail = (u && u.email) || o.userEmail || "";
+    const amount = Number(o.paidAmount != null ? o.paidAmount : o.amount) || 0;
+    const paymentId = o.gatewayOrderNo || "";
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${textHtml(kycStamp(o.paidAt))}</td>
+      <td>${textHtml(who)}<div class="muted tiny">${textHtml(mail || "-")}</div>${o.userDeleted ? '<div class="muted tiny">account deleted - payment kept</div>' : ""}</td>
+      <td>${textHtml(kycMoney(amount))}</td>
+      <td>${paymentId ? `<code>${textHtml(paymentId)}</code>` : '<span class="muted tiny">not recorded</span>'}</td>
+      <td class="muted tiny">${textHtml(o.orderNo || "-")}</td>
+      <td><span class="pill verified">${textHtml(o.status || "paid")}</span></td>`;
+    body.appendChild(tr);
+  }
+}
+
 function renderKycMoney() {
   const el = $("kyc-money");
   if (!el) return;

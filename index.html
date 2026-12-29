@@ -41,6 +41,7 @@
       <button data-view="users" class="nav-item">Users</button>
       <button data-view="withdrawals" class="nav-item">Withdrawals</button>
       <button data-view="kyc" class="nav-item">KYC</button>
+      <button data-view="kycpay" class="nav-item">KYC payments</button>
       <button data-view="gateway" class="nav-item">WatchPays</button>
       <button data-view="codes" class="nav-item">Codes</button>
       <button data-view="money" class="nav-item">Money settings</button>
@@ -192,6 +193,15 @@
       </div>
     </section>
 
+
+    <section id="view-kycpay" class="view hidden">
+      <div class="card">
+        <h3>KYC payments <span id="kycpay-count" class="muted tiny"></span></h3>
+        <p class="muted tiny">Every KYC fee WatchPays confirmed, newest first. These rows come from the payment records, not from the user accounts, so deleting a user never removes a payment and the count and total only ever grow.</p>
+        <div id="kycpay-summary"></div>
+        <div class="table-wrap"><table id="kycpay-table"><thead><tr><th>Date</th><th>User</th><th>Amount</th><th>Payment id (WatchPays)</th><th>Our order</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
 
     <section id="view-gateway" class="view hidden">
       <div class="card">
