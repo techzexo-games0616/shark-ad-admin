@@ -285,7 +285,7 @@ const titles = {
   users: "Users", withdrawals: "Withdrawals", money: "Money settings",
   referrals: "Referrals", faq: "FAQ", announcements: "Announcements",
   support: "Support tickets", settings: "Unity & support", demo: "Demo & channels",
-  kyc: "KYC", codes: "Codes", gateway: "WatchPays", push: "Push notification",
+  kyc: "KYC", kycpay: "KYC payments", codes: "Codes", gateway: "WatchPays", push: "Push notification",
 };
 document.querySelectorAll(".nav-item").forEach((b) => {
   b.addEventListener("click", () => show(b.dataset.view));
