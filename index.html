@@ -51,6 +51,7 @@
       <button data-view="support" class="nav-item">Support tickets</button>
       <button data-view="push" class="nav-item">Push notification</button>
       <button data-view="settings" class="nav-item">Unity &amp; support</button>
+      <button data-view="gate" class="nav-item">App gate</button>
       <button data-view="demo" class="nav-item">Demo &amp; channels</button>
     </nav>
     <div class="side-foot">
@@ -377,7 +378,7 @@
       <div class="actions"><button class="btn primary" id="save-settings">Save changes</button></div>
     </section>
 
-
+    <section id="view-gate" class="view hidden">
       <div class="card">
         <h3>App gate: maintenance and force update</h3>
         <p class="muted tiny">Maintenance stops the app on open for everyone, whatever their account state. Force update blocks any build older than the minimum version; the button opens the download link and cannot be dismissed. Leave the minimum version empty to turn the update gate off.</p>
@@ -392,6 +393,7 @@
         <div class="actions"><button class="btn primary" id="save-gate">Save app gate</button></div>
         <div id="gate-state" class="muted tiny mt"></div>
       </div>
+    </section>
     <section id="view-demo" class="view hidden">
       <div class="card">
         <h3>Official channels</h3>
