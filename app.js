@@ -304,7 +304,7 @@ function show(view) {
   if (view === "announcements") loadAnnouncements();
   if (view === "support") loadTickets();
   if (view === "kyc") { fillKycForm(); loadKyc(); loadKycOrders(); }
-  if (view === "kycpay") { renderKycPayments(); loadKycOrders(); }
+  if (view === "kycpay") { renderKycPayments(); loadKycOrders().then(renderKycPayments); }
   if (view === "codes") loadCodes();
   if (view === "gateway") loadGateway();
 }
@@ -1105,9 +1105,11 @@ async function loadKycOrders() {
           orders: Array.isArray(j.orders) ? j.orders : [],
           error: "",
         }
-      : { paidCount: 0, feesCollected: 0, orders: [], error: j.error || String(res.status) };
+      : { ...kycStats, error: j.error || String(res.status) };
   } catch (e) {
-    kycStats = { paidCount: 0, feesCollected: 0, orders: [], error: e.message || String(e) };
+    // Keep the last good numbers: a network blip must never make the KYC total
+    // look like it dropped. The error is shown on its own line instead.
+    kycStats = { ...kycStats, error: e.message || String(e) };
   }
   renderStats();
   renderKycMoney();
