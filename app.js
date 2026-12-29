@@ -1513,6 +1513,28 @@ $("save-gateway").addEventListener("click", async () => {
 
 // ---------- app gate ----------
 $("save-gate").addEventListener("click", async () => {
+  // The form can be hours old, and this page's copy of CFG came with it. Saving
+  // a stale form is how a live minimum version got reverted once: the panel
+  // still had 1.7.7 while the server had 1.8.1. So read the server first and
+  // refuse to write over a gate this page never saw.
+  const gateKeys = ["minVersion", "updateUrl", "maintenance", "maintenanceMessage", "updateMessage"];
+  try {
+    const fresh = await getDoc(doc(db, "config", "app"));
+    if (fresh.exists()) {
+      const srv = fresh.data() || {};
+      const changed = gateKeys.filter((k) => String(srv[k] ?? "") !== String(CFG[k] ?? ""));
+      if (changed.length) {
+        CFG = { ...CFG, ...srv };
+        fillForms();
+        toast("This panel was out of date: " + changed.join(", ") + " changed on the server. The new values are loaded - check them and press Save again.");
+        $("gate-state").textContent = "Reloaded from the server, nothing was saved.";
+        return;
+      }
+    }
+  } catch (e) {
+    toast("Could not read the server value, so nothing was saved: " + (e.message || e));
+    return;
+  }
   const minVer = ($("gate-minver").value || "").trim();
   if (minVer && !/^\d+(\.\d+){0,2}$/.test(minVer)) {
     toast("Minimum version must look like 1.6.0");
