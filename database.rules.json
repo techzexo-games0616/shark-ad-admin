@@ -3,7 +3,8 @@
   // Instance: shark-ad-default-rtdb, asia-southeast1
   //
   // Model: an account reads and writes only its own node, and money fields carry
-  // .validate rules that bound every write. The admin panel authenticates with
+  // .validate rules that bound every write. The per-write credit cap is NOT a
+  // fixed number: it is config/app/maxCreditPerWrite (default 150 when unset). The admin panel authenticates with
   // Firebase Auth (same project) and is recognised by email or by an entry under
   // /config/adminUids (kept unreadable so the list itself is not enumerable).
   // The Cloudflare cron writes with service credentials, which bypass rules.
