@@ -1,0 +1,202 @@
+{
+  // Shark Ad - Realtime Database rules (phase 1 draft)
+  // Instance: shark-ad-default-rtdb, asia-southeast1
+  //
+  // Model: an account reads and writes only its own node, and money fields carry
+  // .validate rules that bound every write. The admin panel authenticates with
+  // Firebase Auth (same project) and is recognised by email or by an entry under
+  // /config/adminUids (kept unreadable so the list itself is not enumerable).
+  // The Cloudflare cron writes with service credentials, which bypass rules.
+  //
+  // Honest limit: RTDB rules cannot ask the server "is this today?" or "did the user
+  // really watch an ad?". A determined client can still credit itself inside the
+  // caps below. Closing that needs a server-side credit endpoint - a separate
+  // decision, deliberately not taken yet.
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "users": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)",
+        ".write": "auth != null && (auth.uid == $uid || auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)",
+        ".validate": "newData.hasChildren(['totalEarned','withdrawn','adsDate'])",
+
+        "totalEarned": {
+          // one write may add at most config/app/maxCreditPerWrite (default 150),
+          // which covers a diamond ad, a day-7 check-in and the biggest spin prize
+          ".validate": "newData.isNumber() && newData.val() >= 0 && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true || (newData.val() >= data.val() && ((root.child('config/app/maxCreditPerWrite').val() != null && newData.val() - data.val() <= root.child('config/app/maxCreditPerWrite').val()) || (root.child('config/app/maxCreditPerWrite').val() == null && newData.val() - data.val() <= 150))))"
+        },
+        "withdrawn": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true || newData.val() == data.val())"
+        },
+        "todayEarned": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 500 && (newData.val() == data.val() || (newData.val() > data.val() && newData.val() - data.val() == newData.parent().child('totalEarned').val() - data.parent().child('totalEarned').val()))"
+        },
+        "adsDate": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+        },
+        "adsWatched": {
+          "$level": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && (root.child('config/app/dailyAdCap').val() == null || newData.val() <= root.child('config/app/dailyAdCap').val()) && (newData.val() == data.val() || newData.val() == data.val() + 1 || (newData.val() == 0 && newData.parent().parent().child('adsDate').val() != data.parent().parent().child('adsDate').val()))"
+          }
+        },
+        "checkinLastDate": {
+          // format only: a whole-node transaction rewrites this unchanged on every
+          // ad credit, so "must differ" would block all credits. The once-a-day
+          // guard is in the app transaction.
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+        },
+        "checkinStreak": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7 && (newData.val() == 1 || newData.val() == data.val() + 1 || newData.val() == data.val())"
+        },
+        "points": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && (newData.val() <= data.val() + 500)"
+        },
+        "lastSpinAt": { ".validate": "newData.isNumber()" },
+        "level": {
+          ".validate": "newData.isString() && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true || newData.val() == data.val())"
+        },
+        "kycStatus": {
+          ".validate": "newData.isString() && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true || newData.val() == data.val())"
+        },
+        "frozen": { ".validate": "newData.isBoolean() && (newData.val() == data.val() || auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)" },
+        "banned": { ".validate": "newData.isBoolean() && (newData.val() == data.val() || auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)" },
+        "name": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "email": { ".validate": "newData.isString() && newData.val().length <= 120" },
+        "mobile": { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "version": { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "pushToken": { ".validate": "newData.isString() && newData.val().length <= 300" },
+        "referralCode": { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "referredBy": { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "recentAds": {
+          "$adId": { ".validate": "newData.isBoolean()" }
+        },
+        "once": {
+          "$key": { ".validate": "newData.isBoolean()" }
+        },
+        "ledger": {
+          "$entryId": {
+            ".validate": "!data.exists() && newData.hasChildren(['t','type','amt']) && newData.child('amt').isNumber() && newData.child('type').isString()"
+          }
+        },
+        "$unknown": { ".validate": false }
+      }
+    },
+
+    "kyc": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)",
+        ".write": "auth != null && (auth.uid == $uid || auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)",
+        ".validate": "newData.hasChildren(['status'])",
+        "status": {
+          ".validate": "newData.isString() && (newData.val() == 'pending' || auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)"
+        },
+        "selfie": { ".validate": "newData.isString() && newData.val().length <= 700000" },
+        "name": { ".validate": "newData.isString() && newData.val().length <= 80" },
+        "phone": { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "address": { ".validate": "newData.isString() && newData.val().length <= 300" },
+        "age": { ".validate": "newData.isNumber() && newData.val() >= 18 && newData.val() <= 100" },
+        "orderId": { ".validate": "newData.isString() && newData.val().length <= 100" },
+        "amount": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "paidAt": { ".validate": "newData.isNumber()" },
+        "submittedAt": { ".validate": "newData.isNumber()" },
+        "decidedAt": { ".validate": "newData.isNumber()" },
+        "decidedBy": { ".validate": "newData.isString() && newData.val().length <= 120" },
+        "rejectReason": { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "$unknown": { ".validate": false }
+      }
+    },
+
+    "daily": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)",
+        ".write": "auth != null && (auth.uid == $uid || auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)",
+        "$day": {
+          ".validate": "newData.hasChildren(['earned']) && newData.child('earned').isNumber() && newData.child('earned').val() >= 0 && newData.child('earned').val() <= 500"
+        }
+      }
+    },
+
+    "config": {
+      "app": {
+        ".read": "auth != null",
+        ".write": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)"
+      },
+      "gateway": {
+        ".read": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)",
+        ".write": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)"
+      },
+      "admin": {
+        ".read": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)",
+        ".write": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)"
+      },
+      "adminUids": {
+        ".read": false,
+        ".write": false
+      }
+    },
+
+    "banners": {
+      ".read": "auth != null",
+      ".write": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)"
+    },
+
+    "announcements": {
+      ".read": "auth != null",
+      ".write": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)"
+    },
+
+    "withdrawals": {
+      ".indexOn": ["status", "uid", "requestedAt"],
+      ".read": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)",
+      "$id": {
+        ".read": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true || data.child('uid').val() == auth.uid)",
+        ".write": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true || (!data.exists() && newData.child('uid').val() == auth.uid && newData.child('status').val() == 'pending'))",
+        "amount": { ".validate": "newData.isNumber() && newData.val() > 0" },
+        "uid": { ".validate": "newData.isString() && newData.val() == auth.uid" },
+        "status": {
+          ".validate": "newData.isString() && (newData.val() == 'pending' || auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)"
+        }
+      }
+    },
+
+    "referrals": {
+      ".indexOn": ["code", "status", "referrerUid"],
+      ".read": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)",
+      "$refereeUid": {
+        ".read": "auth != null && (auth.uid == $refereeUid || auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)",
+        ".write": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true || (!data.exists() && auth.uid == $refereeUid))",
+        "status": { ".validate": "newData.isString() && (newData.val() == 'pending' || auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)" }
+      }
+    },
+
+    "codes": {
+      ".read": false,
+      ".write": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)",
+      "$code": {
+        ".read": "auth != null",
+        ".validate": "newData.hasChildren(['value'])"
+      }
+    },
+
+    "tickets": {
+      ".read": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true)",
+      "$id": {
+        ".read": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true || data.child('uid').val() == auth.uid)",
+        ".write": "auth != null && (auth.token.email == 'panel-admin@sharkad.app' || auth.token.email == 'rroredits@gmail.com' || root.child('config/adminUids').child(auth.uid).val() == true || (!data.exists() && newData.child('uid').val() == auth.uid))"
+      }
+    },
+
+    "leaderboard": {
+      ".read": "auth != null",
+      ".write": false
+    },
+
+    "meta": {
+      ".read": "auth != null",
+      ".write": false
+    }
+  }
+}
