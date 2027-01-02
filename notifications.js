@@ -47,12 +47,15 @@ export function collectEvents(users, withdrawals, orders) {
   for (const u of Array.isArray(users) ? users : []) {
     const k = u.kycRequest && typeof u.kycRequest === "object" ? u.kycRequest : null;
     if (!k) continue;
+    // Only a paid KYC is a submission. A saved form with no payment is not in
+    // the queue and must not ring the phone: it shows in the "Unpaid
+    // submissions" table instead.
     const submitted = tsOf(k.submittedAt);
-    if (submitted) {
+    if (submitted && k.paidOrder) {
       out.push({
         id: "kyc-sub-" + u.id + "-" + submitted,
         kind: "kyc",
-        title: "KYC submitted",
+        title: "KYC paid, needs review",
         detail: nameOf(u) + (k.phone ? " · " + k.phone : ""),
         at: submitted,
         view: "kyc",
