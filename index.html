@@ -48,6 +48,7 @@
       <button data-view="referrals" class="nav-item">Referrals</button>
       <button data-view="announcements" class="nav-item">Announcements</button>
       <button data-view="faq" class="nav-item">FAQ</button>
+      <button data-view="legal" class="nav-item">Legal pages</button>
       <button data-view="support" class="nav-item">Support tickets</button>
       <button data-view="push" class="nav-item">Push notification</button>
       <button data-view="settings" class="nav-item">Unity &amp; support</button>
@@ -279,6 +280,30 @@
         <button class="btn ghost" id="add-faq">+ Add question</button>
       </div>
       <div class="actions"><button class="btn primary" id="save-faq">Save changes</button></div>
+    </section>
+
+    <section id="view-legal" class="view hidden">
+      <div class="card">
+        <h3>Legal pages</h3>
+        <p class="muted tiny">These three pages open from the app's profile menu. Whatever you type here is what the app shows, the moment you save. A page left empty keeps the text the app was built with, so a half-written draft never blanks a page.</p>
+        <p class="muted tiny">Formatting: a line starting with <b>#&nbsp;</b> is the page title, <b>##&nbsp;</b> is a section heading, <b>&gt;&nbsp;</b> is a highlighted note, and every other line is a paragraph.</p>
+      </div>
+      <div class="card">
+        <h3>Terms &amp; Conditions</h3>
+        <textarea id="legal-terms" rows="14" spellcheck="false" placeholder="Leave empty to keep the app's built-in text"></textarea>
+      </div>
+      <div class="card">
+        <h3>Privacy Policy</h3>
+        <textarea id="legal-privacy" rows="14" spellcheck="false" placeholder="Leave empty to keep the app's built-in text"></textarea>
+      </div>
+      <div class="card">
+        <h3>Community Guidelines</h3>
+        <textarea id="legal-community" rows="14" spellcheck="false" placeholder="Leave empty to keep the app's built-in text"></textarea>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="save-legal">Save legal pages</button>
+        <span id="legal-state" class="muted tiny"></span>
+      </div>
     </section>
 
     <section id="view-support" class="view hidden">

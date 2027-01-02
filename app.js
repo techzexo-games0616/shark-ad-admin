@@ -286,6 +286,7 @@ const titles = {
   referrals: "Referrals", faq: "FAQ", announcements: "Announcements",
   support: "Support tickets", settings: "Unity & support", demo: "Demo & channels",
   kyc: "KYC", kycpay: "KYC payments", codes: "Codes", gateway: "WatchPays", push: "Push notification", gate: "App gate",
+  legal: "Legal pages",
 };
 document.querySelectorAll(".nav-item").forEach((b) => {
   b.addEventListener("click", () => show(b.dataset.view));
@@ -301,6 +302,7 @@ function show(view) {
   if (view === "overview") { renderOverview(); loadUsers(); loadWd(); loadKycOrders(); }
   if (view === "referrals") loadReferrals();
   if (view === "faq") renderFaq();
+  if (view === "legal") loadLegal();
   if (view === "announcements") loadAnnouncements();
   if (view === "support") loadTickets();
   if (view === "kyc") { fillKycForm(); loadKyc(); loadKycOrders(); }
@@ -577,8 +579,8 @@ function renderUsers() {
       <td><select data-act="level">${["bronze", "silver", "gold", "diamond"].map((l) => `<option${u.level === l ? " selected" : ""}>${l}</option>`).join("")}</select></td>
       <td>${textHtml(money(u.totalEarned))}</td>
       <td>${textHtml(money(balance))}</td>
-      <td><span class="pill ${u.kycStatus === "verified" ? "verified" : "none"}">${textHtml(u.kycStatus || "none")}</span></td>
-      <td><button class="btn ${u.kycStatus === "verified" ? "no" : "ok"} sm">${u.kycStatus === "verified" ? "Unverify" : "Verify KYC"}</button>
+      <td><span class="pill ${kycStateOf(u) === "success" ? "verified" : kycStateOf(u)}">${textHtml(kycStateOf(u))}</span></td>
+      <td><button class="btn ghost sm" data-a="kyc">KYC</button>
         <button class="btn ghost sm" data-a="credit">Give money</button>
         <button class="btn ghost sm" data-a="freeze">${u.frozen ? "Unfreeze" : "Freeze"}</button>
         <button class="btn ${u.banned ? "no" : "ghost"} sm" data-a="ban">${u.banned ? "Unban" : "Ban"}</button>
@@ -588,13 +590,9 @@ function renderUsers() {
       u.level = e.target.value;
       toast("Level updated");
     });
-    tr.querySelector("button").addEventListener("click", async () => {
-      const next = u.kycStatus === "verified" ? "none" : "verified";
-      await updateDoc(doc(db, "users", u.id), { kycStatus: next });
-      u.kycStatus = next;
-      renderUsers();
-      toast("KYC " + next);
-    });
+    // KYC is decided only on the KYC page, so this is a shortcut to it rather
+    // than a second, quieter way to verify somebody.
+    tr.querySelector('[data-a="kyc"]').addEventListener("click", () => show("kyc"));
     tr.querySelector('[data-a="credit"]').addEventListener("click", async () => {
       const raw = window.prompt("Rupees to credit " + (u.name || u.email || u.id) + ":", "50");
       if (raw === null) return;
@@ -1205,6 +1203,37 @@ function renderStats() {
 }
 
 // ---------- KYC ----------
+// A KYC moves in one direction, and only the admin moves it:
+//   pending -> approved -> success
+// with rejected available from pending or approved. The app shows the same
+// word the panel shows, and withdrawal opens only on success.
+const KYC_STATES = ["pending", "approved", "success", "rejected"];
+
+/** The word the panel and the app both use for a request. */
+function kycStateOf(u) {
+  const k = u && typeof u.kycRequest === "object" ? u.kycRequest : null;
+  const raw = String((k && k.status) || "").toLowerCase();
+  if (KYC_STATES.includes(raw)) return raw;
+  // Accounts verified before the three-step flow carry no request status.
+  return u && u.kycStatus === "verified" ? "success" : "pending";
+}
+
+/** users/{uid}.kycStatus is what the app's withdrawal gate reads: only a
+ *  successful KYC opens it. Everything before that reads as pending. */
+function kycStatusFor(state) {
+  if (state === "success") return "verified";
+  if (state === "rejected") return "none";
+  return "pending";
+}
+
+async function setKycState(u, next, extra) {
+  const k = u.kycRequest && typeof u.kycRequest === "object" ? u.kycRequest : {};
+  await updateDoc(doc(db, "users", u.id), {
+    kycStatus: kycStatusFor(next),
+    kycRequest: { ...k, status: next, decidedAt: serverTimestamp(), ...(extra || {}) },
+  });
+}
+
 function fillKycForm() {
   $("kycPrice").value = CFG.kycPrice ?? 0;
   $("kycVideoUrl").value = CFG.kycVideoUrl || "";
@@ -1343,7 +1372,13 @@ function renderKyc() {
     .filter(kycIsPaid)
     .sort((a, b) => (b.kycRequest?.submittedAt?.seconds || 0) - (a.kycRequest?.submittedAt?.seconds || 0));
   if ($("kyc-queue-count")) {
-    $("kyc-queue-count").textContent = list.length ? list.length + " paid, to review" : "none paid yet";
+    const waiting = list.filter((u) => kycStateOf(u) === "pending").length;
+    const approved = list.filter((u) => kycStateOf(u) === "approved").length;
+    $("kyc-queue-count").textContent = list.length
+      ? list.length + " paid" +
+        (waiting ? " · " + waiting + " waiting for Approve" : "") +
+        (approved ? " · " + approved + " approved, press Success to open withdrawal" : "")
+      : "none paid yet";
   }
   renderKycUnpaid();
   body.innerHTML = "";
@@ -1353,7 +1388,7 @@ function renderKyc() {
   }
   list.forEach((u) => {
     const k = u.kycRequest || {};
-    const status = k.status || "pending";
+    const status = kycStateOf(u);
     // The app sends the selfie as a small base64 JPEG inside the request, so the
     // panel can show the face without any other service.
     const selfie = typeof k.selfie === "string" && k.selfie.length > 200 ? k.selfie : "";
@@ -1376,32 +1411,53 @@ function renderKyc() {
       <td class="muted">${textHtml(k.phone || "-")}</td>
       <td class="muted">${textHtml(k.address || "-")}</td>
       <td>${feeCell}</td>
-      <td><span class="pill ${status === "approved" ? "verified" : "none"}">${textHtml(status)}</span>
+      <td><span class="pill ${status === "success" ? "verified" : status}">${textHtml(status)}</span>
         ${k.paidOrder ? `<div class="muted tiny">paid ${textHtml(k.paidOrder)}</div>` : ""}
         ${u.banned ? '<div class="muted tiny">banned</div>' : ""}</td>
       <td>
-        <button class="btn ${status === "approved" ? "no" : "ok"} sm" data-a="approve">${status === "approved" ? "Undo approval" : "Approve KYC"}</button>
-        <button class="btn ghost sm" data-a="reject">Reject</button>
+        ${status === "pending" ? '<button class="btn ok sm" data-a="approve">Approve</button>' : ""}
+        ${status === "approved" ? '<button class="btn ok sm" data-a="success">Success</button>' : ""}
+        ${status === "success" ? '<button class="btn ghost sm" data-a="unapprove">Back to Approved</button>' : ""}
+        ${status === "rejected" ? '<button class="btn ghost sm" data-a="reopen">Reopen</button>' : ""}
+        ${status === "pending" || status === "approved" ? '<button class="btn ghost sm" data-a="reject">Reject</button>' : ""}
         <button class="btn ${u.banned ? "no" : "ghost"} sm" data-a="ban">${u.banned ? "Unban" : "Ban"}</button>
       </td>`;
-    tr.querySelector('[data-a="approve"]').addEventListener("click", async () => {
-      const approving = status !== "approved";
-      await updateDoc(doc(db, "users", u.id), {
-        kycStatus: approving ? "verified" : "none",
-        kycRequest: { ...k, status: approving ? "approved" : "pending", decidedAt: serverTimestamp() },
-      });
-      toast(approving ? "KYC approved" : "KYC approval removed");
+    const who = u.name || u.email || u.id;
+    const on = (action, run) => {
+      const b = tr.querySelector(`[data-a="${action}"]`);
+      if (b) b.addEventListener("click", run);
+    };
+    // pending -> approved. The account stays unverified here: the app keeps
+    // saying Pending and withdrawal stays closed until Success.
+    on("approve", async () => {
+      await setKycState(u, "approved", { approvedAt: serverTimestamp() });
+      toast("Approved. The user still sees Pending until you press Success.");
+      loadKyc();
+    });
+    // approved -> success: this is the step that opens withdrawal.
+    on("success", async () => {
+      if (!window.confirm("Mark " + who + "'s KYC successful? This opens withdrawal for the account and shows Verified in the app.")) return;
+      await setKycState(u, "success", { successAt: serverTimestamp() });
+      toast("KYC successful - withdrawal is open for this account");
+      loadKyc();
+    });
+    on("unapprove", async () => {
+      if (!window.confirm("Move " + who + " back to Approved? Their withdrawal closes again until you press Success.")) return;
+      await setKycState(u, "approved");
+      toast("Moved back to Approved");
+      loadKyc();
+    });
+    on("reopen", async () => {
+      await setKycState(u, "pending", { rejectReason: "" });
+      toast("KYC reopened as Pending");
       loadKyc();
     });
     const shot = tr.querySelector("img.selfie");
     if (shot) shot.addEventListener("click", () => openSelfie(shot.src, u.name || u.email || u.id));
-    tr.querySelector('[data-a="reject"]').addEventListener("click", async () => {
-      const reason = window.prompt("Reason for rejecting " + (u.name || u.email || u.id) + " (shown in the panel only):", "");
+    on("reject", async () => {
+      const reason = window.prompt("Reason for rejecting " + who + " (shown in the panel only):", "");
       if (reason === null) return;
-      await updateDoc(doc(db, "users", u.id), {
-        kycStatus: "none",
-        kycRequest: { ...k, status: "rejected", rejectReason: reason.trim(), decidedAt: serverTimestamp() },
-      });
+      await setKycState(u, "rejected", { rejectReason: reason.trim() });
       toast("KYC rejected");
       loadKyc();
     });
@@ -1416,6 +1472,56 @@ function renderKyc() {
   });
   applyHighlight();
 }
+
+// ---------- legal pages ----------
+// One document, config/legal, read by the app when a legal page is opened.
+// Saving an empty box clears that page back to the text the app was built with
+// instead of showing a blank screen.
+async function loadLegal() {
+  const state = $("legal-state");
+  if (state) state.textContent = "Loading...";
+  try {
+    const snap = await getDoc(doc(db, "config", "legal"));
+    const d = snap.exists() ? snap.data() : {};
+    $("legal-terms").value = d.terms || "";
+    $("legal-privacy").value = d.privacy || "";
+    $("legal-community").value = d.community || "";
+    if (state) {
+      state.textContent = d.updatedAt
+        ? "Last saved " + kycStamp(d.updatedAt)
+        : "Nothing saved yet - the app is showing the text it was built with.";
+    }
+  } catch (e) {
+    if (state) state.textContent = "Could not load: " + (e.code || e.message);
+  }
+}
+
+$("save-legal").addEventListener("click", async () => {
+  const state = $("legal-state");
+  const terms = $("legal-terms").value;
+  const privacy = $("legal-privacy").value;
+  const community = $("legal-community").value;
+  const empty = [
+    ["Terms & Conditions", terms],
+    ["Privacy Policy", privacy],
+    ["Community Guidelines", community],
+  ].filter(([, v]) => !v.trim()).map(([n]) => n);
+  const msg = empty.length
+    ? empty.join(", ") + " will show the app's built-in text (the box is empty). Save anyway?"
+    : "Save these three pages? The app shows the new text the next time a user opens the page.";
+  if (!window.confirm(msg)) return;
+  if (state) state.textContent = "Saving...";
+  try {
+    await setDoc(doc(db, "config", "legal"), {
+      terms, privacy, community, updatedAt: serverTimestamp(),
+    }, { merge: true });
+    if (state) state.textContent = "Saved " + new Date().toLocaleTimeString();
+    toast("Legal pages saved");
+  } catch (e) {
+    if (state) state.textContent = "Save failed: " + (e.code || e.message);
+    toast("Save failed: " + (e.code || e.message));
+  }
+});
 
 // ---------- codes ----------
 async function loadCodes() {

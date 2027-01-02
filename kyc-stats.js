@@ -64,6 +64,7 @@ export function computeKycMoney(users, orders, now = new Date()) {
 
   let waiting = 0;
   let approved = 0;
+  let success = 0;
   let rejected = 0;
   let paidUnreviewed = 0;
   let unmatched = 0;
@@ -73,7 +74,10 @@ export function computeKycMoney(users, orders, now = new Date()) {
     const k = u.kycRequest && typeof u.kycRequest === "object" ? u.kycRequest : null;
     if (k) {
       const status = k.status || "pending";
+      // approved means "checked, waiting for the final Success press", which is
+      // a different queue from success, where withdrawal is already open.
       if (status === "approved") approved += 1;
+      else if (status === "success") success += 1;
       else if (status === "rejected") rejected += 1;
       // "Waiting" is the review queue: only a submission with a confirmed
       // payment can be waiting for a decision. Unpaid forms are counted on
@@ -83,7 +87,7 @@ export function computeKycMoney(users, orders, now = new Date()) {
     const order = byUid.get(u.id);
     if (order) {
       const status = (k && (k.status || "pending")) || "none";
-      if (status !== "approved") paidUnreviewed += 1;
+      if (status === "pending") paidUnreviewed += 1;
     }
     // The app records the order number on the request when it pays. If that
     // number has no paid order behind it, the fee is not in the total above.
@@ -123,6 +127,7 @@ export function computeKycMoney(users, orders, now = new Date()) {
     todayFees: sum(todayRows),
     waiting,
     approved,
+    success,
     rejected,
     paidUnreviewed,
     unmatched: unmatched + ordersWithoutUser,
@@ -183,7 +188,8 @@ export function kycMoneyHtml(s, sourceNote) {
     </div>
     <div class="kychips">
       ${chip("Paid, waiting decision", s.waiting, "pending")}
-      ${chip("Approved", s.approved, "approved")}
+      ${chip("Approved, waiting Success", s.approved, "pending")}
+      ${chip("Successful (withdrawal open)", s.success, "approved")}
       ${chip("Rejected", s.rejected, "rejected")}
       ${chip("Paid, not reviewed", s.paidUnreviewed, "pending")}
       ${chip("Unpaid submissions", s.unpaid, "none")}
